@@ -1,0 +1,52 @@
+/* Piezas extra de las vistas E, 15, 16, 17 y 19. Usa las variables de nexo.css. */
+
+/* Indicadores del panel */
+.kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
+.kpi { border-left: 3px solid var(--marino); padding-left: 12px; }
+.kpi .kpi-num { font-size: 26px; font-weight: 700; color: var(--marino); line-height: 1.1; }
+.kpi .kpi-label { font-size: 13px; font-weight: 600; }
+.kpi .kpi-sub { font-size: 12px; color: var(--texto-sec); }
+.kpi.turquesa { border-left-color: var(--turquesa); }
+.kpi.ambar { border-left-color: var(--ambar); }
+
+/* Embudo de procesos */
+.embudo { display: flex; flex-direction: column; gap: 10px; }
+.embudo-fila { display: grid; grid-template-columns: 90px 1fr 34px; gap: 10px; align-items: center; font-size: 13px; }
+.embudo-fila .progress-track { height: 10px; }
+.embudo-fila b { text-align: right; }
+
+/* Tarjetas apiladas y textos auxiliares */
+.stack { display: flex; flex-direction: column; gap: 20px; }
+.muted { color: var(--texto-sec); font-size: 13px; }
+.row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.section-num { font-size: 12px; font-weight: 700; color: var(--turquesa); letter-spacing: .5px; }
+.chip button { border: 0; background: none; cursor: pointer; color: inherit; font-size: 12px; padding: 0; }
+.check-list { list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.check-list .ok { color: var(--verde); font-weight: 700; margin-right: 6px; }
+.check-list .warn { color: var(--ambar); font-weight: 700; margin-right: 6px; }
+.big-num { font-size: 32px; font-weight: 700; color: var(--marino); }
+.form-group.full { grid-column: 1 / -1; }
+textarea.form-control { resize: vertical; min-height: 84px; }
+
+/* Revisión de postulantes */
+.cand { display: flex; align-items: center; gap: 10px; }
+.cand .avatar-circle { width: 32px; height: 32px; font-size: 12px; }
+.req-line { display: flex; justify-content: space-between; font-size: 13px; padding: 6px 0; border-bottom: 1px solid var(--borde); }
+.req-line .s { color: var(--verde); font-weight: 700; }
+.req-line .m { color: var(--ambar); font-weight: 700; }
+
+/* Notificaciones */
+.notif-grupo { font-size: 12px; font-weight: 700; color: var(--texto-sec); text-transform: uppercase; letter-spacing: .5px; margin: 6px 0 2px; }
+.notif-item { display: flex; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--borde); align-items: flex-start; }
+.notif-item:last-child { border-bottom: 0; }
+.notif-item.unread { background-color: var(--marino-suave); }
+.notif-icon { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; flex-shrink: 0; background: var(--turquesa-suave); color: var(--marino); }
+.notif-icon.rojo { background: var(--rojo-suave); color: var(--rojo); }
+.notif-icon.verde { background: var(--verde-suave); color: var(--verde); }
+.notif-icon.ambar { background: var(--ambar-suave); color: var(--ambar); }
+.notif-body { flex: 1; }
+.notif-body strong { display: block; font-size: 14px; }
+.notif-time { font-size: 12px; color: var(--texto-sec); white-space: nowrap; }
+.switch-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; font-size: 14px; }
+.switch-row input { width: 18px; height: 18px; accent-color: var(--marino); }

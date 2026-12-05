@@ -73,7 +73,7 @@ $alumno_header = [
             <ul class="nav-menu">
                 <li>
                     <!-- a la vista 10 de Panel del alumno -->
-                    <a href="#" class="<?php echo (($menu_activo ?? '') === 'inicio') ? 'active' : ''; ?>"> Inicio</a>
+                    <a href="alumno_panel.php" class="<?php echo (($menu_activo ?? '') === 'inicio') ? 'active' : ''; ?>"> Inicio</a>
                 </li>
                 <li>
                     <!-- a la vista 11 de Mi currículum -->

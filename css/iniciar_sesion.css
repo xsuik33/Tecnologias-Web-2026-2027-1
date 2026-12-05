@@ -1,0 +1,326 @@
+:root {
+    --marino: #1B2B48;
+    --marino-oscuro: #0F1A2E;
+    --turquesa: #2A9D9F;
+    --marino-suave: #EAEFF6;
+    --turquesa-suave: #E3F4F3;
+    --fondo: #F4F6F8;
+    --blanco: #FFFFFF;
+    --borde: #D5DBE2;
+    --texto: #1F2733;
+    --texto-sec: #566273;
+    --verde: #1D6B43;
+    --verde-suave: #E8F5EE;
+    --ambar: #8A5A00;
+    --ambar-suave: #FEF5E6;
+    --rojo: #A8241B;
+    --rojo-suave: #FDECEC;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    color: var(--texto);
+    background-color: var(--fondo);
+    line-height: 1.5;
+    min-height: 100vh;
+}
+
+a {
+    text-decoration: none;
+    color: inherit;
+}
+
+/* --- ESTRUCTURA PRINCIPAL DIVIDIDA (CSS GRID) --- */
+.auth-layout {
+    display: grid;
+    grid-template-columns: 440px 1fr;
+    min-height: 100vh;
+}
+
+/* --- PANEL IZQUIERDO --- */
+.auth-sidebar {
+    background-color: var(--marino-oscuro);
+    color: var(--blanco);
+    padding: 40px 44px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.brand-icon {
+    background-color: var(--blanco);
+    width: 46px;
+    height: 46px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.brand-name {
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--blanco);
+}
+
+.dot {
+    color: var(--turquesa);
+}
+
+.sidebar-middle {
+    margin: auto 0;
+    padding: 40px 0;
+}
+
+.sidebar-middle h1 {
+    font-size: 28px;
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    margin-bottom: 14px;
+    color: var(--blanco);
+}
+
+.sidebar-desc {
+    font-size: 14px;
+    color: var(--marino-suave);
+    line-height: 1.6;
+    margin-bottom: 28px;
+    opacity: 0.85;
+}
+
+.benefits-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.benefits-list li {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    font-size: 13.5px;
+    color: var(--marino-suave);
+}
+
+.check-icon {
+    color: var(--turquesa);
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+.sidebar-footer {
+    font-size: 12px;
+    color: var(--marino-suave);
+    opacity: 0.65;
+}
+
+/* --- PANEL DERECHO Y TARJETA DE LOGIN --- */
+.auth-main {
+    background-color: var(--fondo);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 24px;
+}
+
+.login-card {
+    background-color: var(--blanco);
+    border: 1px solid var(--borde);
+    border-radius: 12px;
+    padding: 36px 34px;
+    width: 100%;
+    max-width: 440px;
+    box-shadow: 0 2px 8px rgba(15, 26, 46, 0.04);
+}
+
+.eyebrow {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--texto-sec);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+}
+
+.login-card h2 {
+    font-size: 24px;
+    font-weight: 800;
+    color: var(--texto);
+    letter-spacing: -0.02em;
+    margin-bottom: 24px;
+}
+
+/* --- FORMULARIO --- */
+.login-form {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.form-group label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--texto);
+}
+
+.form-group input[type="email"],
+.form-group input[type="password"] {
+    width: 100%;
+    padding: 11px 14px;
+    font-family: inherit;
+    font-size: 14px;
+    color: var(--texto);
+    background-color: var(--blanco);
+    border: 1px solid var(--borde);
+    border-radius: 7px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.form-group input::placeholder {
+    color: #9aa5b4;
+}
+
+.form-group input:focus {
+    border-color: var(--marino);
+    box-shadow: 0 0 0 2px rgba(27, 43, 72, 0.12);
+}
+
+.forgot-link {
+    font-size: 12px;
+    color: var(--texto-sec);
+    margin-top: 2px;
+    align-self: flex-start;
+    transition: color 0.2s;
+}
+
+.forgot-link:hover {
+    color: var(--marino);
+    text-decoration: underline;
+}
+
+.checkbox-group {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-top: 2px;
+}
+
+.checkbox-group input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--marino);
+    cursor: pointer;
+}
+
+.checkbox-group label {
+    font-size: 13px;
+    color: var(--texto-sec);
+    cursor: pointer;
+}
+
+.btn-submit {
+    width: 100%;
+    background-color: var(--marino);
+    color: var(--blanco);
+    border: none;
+    border-radius: 7px;
+    padding: 12px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 4px;
+    transition: background-color 0.2s;
+}
+
+.btn-submit:hover {
+    background-color: var(--marino-oscuro);
+}
+
+/* --- ALERTA DE CUENTA EN REVISIÓN --- */
+.alert-warning {
+    margin-top: 20px;
+    background-color: var(--ambar-suave);
+    border-left: 4px solid var(--ambar);
+    border-radius: 7px;
+    padding: 14px 16px;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    color: var(--ambar);
+}
+
+.alert-icon {
+    font-weight: 800;
+    font-size: 14px;
+    line-height: 1.4;
+}
+
+.alert-content strong {
+    display: block;
+    font-size: 13px;
+    font-weight: 700;
+    margin-bottom: 3px;
+}
+
+.alert-content p {
+    font-size: 12.5px;
+    line-height: 1.45;
+}
+
+/* --- PIE DE LA TARJETA --- */
+.card-footer {
+    margin-top: 22px;
+    padding-top: 18px;
+    border-top: 1px solid var(--borde);
+    text-align: center;
+    font-size: 13px;
+    color: var(--texto-sec);
+}
+
+.card-footer a {
+    font-weight: 700;
+    color: var(--marino);
+}
+
+.card-footer a:hover {
+    text-decoration: underline;
+}
+
+/* --- RESPONSIVE --- */
+@media (max-width: 900px) {
+    .auth-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .auth-sidebar {
+        padding: 32px 24px;
+    }
+
+    .sidebar-middle {
+        padding: 28px 0;
+    }
+}

@@ -65,6 +65,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $ini = $_POST['fecha_inicio'] ?? '';
             $fin = !empty($_POST['actual']) ? null : (($_POST['fecha_fin'] ?? '') ?: null);
             if (!isset($TIPOS_EXP[$_POST['tipo'] ?? '']) || !$txt('puesto') || !$txt('organizacion') || !$ini) $errores[] = 'Llena tipo, puesto, organización y fecha de inicio.';
+            elseif (!fecha_valida($ini, 1970, 0) || ($fin && !fecha_valida($fin, 1970, 0))) $errores[] = 'Las fechas de la experiencia deben estar entre 1970 y hoy.';
             elseif ($fin && $fin < $ini) $errores[] = 'La fecha de fin no puede ser anterior al inicio.';
             else consulta('INSERT INTO experiencia_laboral (id_curriculum, tipo_experiencia, puesto_rol, empresa_organizacion, ubicacion,
                                   fecha_inicio, fecha_fin, actualmente_activo, descripcion_logros) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -101,6 +102,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'agregar_cert':
             $ob = $_POST['fecha_obtencion'] ?? ''; $ex = ($_POST['fecha_expiracion'] ?? '') ?: null;
             if (!$txt('nombre_cert') || !$txt('emisor') || !$ob) $errores[] = 'Llena nombre, entidad emisora y fecha de obtención.';
+            elseif (!fecha_valida($ob, 1970, 0)) $errores[] = 'La fecha de obtención debe estar entre 1970 y hoy.';
+            elseif ($ex && !fecha_valida($ex, 1970, 30)) $errores[] = 'La fecha de vencimiento no es válida (máximo 30 años a futuro).';
             elseif ($ex && $ex < $ob) $errores[] = 'La fecha de expiración no puede ser anterior a la de obtención.';
             elseif (($u = $txt('url_cert', 300)) && !filter_var($u, FILTER_VALIDATE_URL)) $errores[] = 'La URL de la credencial no es válida.';
             else consulta('INSERT INTO curriculum_certificacion (id_curriculum, nombre_certificacion, entidad_emisora, fecha_obtencion, fecha_expiracion, folio_url_credencial)
@@ -344,9 +347,9 @@ include 'css/layout_inicio.php';
                         <div class="form-group"><label>Ubicación</label>
                             <input name="ubicacion_exp" form="f-exp" maxlength="80" class="form-control" placeholder="CDMX o remoto"></div>
                         <div class="form-group"><label>Inicio <span class="req">*</span></label>
-                            <input type="date" name="fecha_inicio" form="f-exp" class="form-control"></div>
+                            <input type="date" name="fecha_inicio" form="f-exp" class="form-control" min="1970-01-01" max="<?php echo date('Y-m-d'); ?>"></div>
                         <div class="form-group"><label>Fin</label>
-                            <input type="date" name="fecha_fin" form="f-exp" class="form-control">
+                            <input type="date" name="fecha_fin" form="f-exp" class="form-control" min="1970-01-01" max="<?php echo date('Y-m-d'); ?>">
                             <label style="font-weight:400; display:flex; gap:6px; margin-top:6px;"><input type="checkbox" name="actual" value="1" form="f-exp"> Actualmente aquí</label></div>
                     </div>
                     <div class="form-group"><label>Logros</label>
@@ -496,8 +499,8 @@ include 'css/layout_inicio.php';
                     <div class="form-grid-2">
                         <div class="form-group"><label>Nombre <span class="req">*</span></label><input name="nombre_cert" form="f-cert" maxlength="120" class="form-control"></div>
                         <div class="form-group"><label>Entidad emisora <span class="req">*</span></label><input name="emisor" form="f-cert" maxlength="100" class="form-control"></div>
-                        <div class="form-group"><label>Obtenida <span class="req">*</span></label><input type="date" name="fecha_obtencion" form="f-cert" class="form-control"></div>
-                        <div class="form-group"><label>Vence</label><input type="date" name="fecha_expiracion" form="f-cert" class="form-control"></div>
+                        <div class="form-group"><label>Obtenida <span class="req">*</span></label><input type="date" name="fecha_obtencion" form="f-cert" class="form-control" min="1970-01-01" max="<?php echo date('Y-m-d'); ?>"></div>
+                        <div class="form-group"><label>Vence</label><input type="date" name="fecha_expiracion" form="f-cert" class="form-control" min="1970-01-01" max="<?php echo (date('Y') + 30) . date('-m-d'); ?>"></div>
                     </div>
                     <div class="form-group"><label>URL de la credencial</label><input type="url" name="url_cert" form="f-cert" maxlength="300" class="form-control" placeholder="https://"></div>
                     <button type="submit" form="f-cert" class="btn btn-primary btn-sm">Agregar certificación</button>

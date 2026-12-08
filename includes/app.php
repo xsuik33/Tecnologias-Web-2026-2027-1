@@ -323,6 +323,14 @@ const ETIQUETAS = [
     'discriminacion' => 'Discriminación', 'informacion_falsa' => 'Información falsa', 'otro' => 'Otro',
 ];
 
+/** Fecha AAAA-MM-DD real, desde el año $desde hasta hoy + $anios_futuro años. */
+function fecha_valida(?string $f, int $desde = 1970, int $anios_futuro = 0): bool
+{
+    $d = DateTime::createFromFormat('!Y-m-d', (string)$f);
+    if (!$d || $d->format('Y-m-d') !== $f) return false;
+    return (int)$d->format('Y') >= $desde && $d <= new DateTime("+$anios_futuro years");
+}
+
 function etiqueta(?string $clave): string
 {
     return ETIQUETAS[$clave] ?? ucfirst((string)$clave);

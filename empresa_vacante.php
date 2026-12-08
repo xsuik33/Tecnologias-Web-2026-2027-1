@@ -82,6 +82,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($vacante['ubicacion'] === '' || $vacante['horario'] === '' || $vacante['descripcion'] === '') $errores[] = 'Llena ubicación, horario y descripción.';
     if ($vacante['plazas'] < 1) $errores[] = 'Debe haber al menos una plaza.';
     if ($vacante['cierre'] !== '' && $vacante['cierre'] < date('Y-m-d') && in_array($accion, ['publicar'], true)) $errores[] = 'La fecha de cierre ya pasó.';
+    if ($vacante['cierre'] !== '' && !fecha_valida($vacante['cierre'], 2000, 1)) $errores[] = 'La fecha de cierre debe ser una fecha real y como máximo dentro de un año.';
     if (empty($vacante['centros'])) $errores[] = 'Elige al menos un centro educativo.';
     if (count(array_filter($vacante['req_hab'], fn($r) => $r[3])) + count(array_filter($vacante['req_idi'], fn($r) => $r[2])) > 3) $errores[] = 'No pongas más de 3 requisitos excluyentes.';
 
@@ -237,7 +238,7 @@ include 'css/layout_empresa_inicio.php';
                 </div>
                 <div class="form-group">
                     <label>Cierre de convocatoria</label>
-                    <input type="date" name="cierre" class="form-control" min="<?php echo date('Y-m-d'); ?>" value="<?php echo e($vacante['cierre']); ?>">
+                    <input type="date" name="cierre" class="form-control" min="<?php echo date('Y-m-d'); ?>" max="<?php echo date('Y-m-d', strtotime('+1 year')); ?>" value="<?php echo e($vacante['cierre']); ?>">
                 </div>
                 <div class="form-group full">
                     <label>Descripción <span class="req">*</span></label>

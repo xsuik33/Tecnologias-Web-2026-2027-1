@@ -1,0 +1,17 @@
+# Blueprint de Render: crea el servicio web de nexo. con Docker.
+# Los valores secretos (sync: false) se capturan en el panel de Render al crear el servicio.
+services:
+  - type: web
+    name: nexo
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /index.php
+    envVars:
+      - key: DATABASE_URL          # Supabase → Connect → Session pooler (puerto 5432)
+        sync: false
+      - key: SUPABASE_URL          # https://<proyecto>.supabase.co
+        sync: false
+      - key: SUPABASE_SERVICE_KEY  # Project Settings → API → service_role (secreta)
+        sync: false

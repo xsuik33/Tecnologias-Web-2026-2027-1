@@ -1,0 +1,6 @@
+# Credenciales locales (la conexión real va en DATABASE_URL)
+config/db.local.php
+.env
+# Archivos subidos en local (en Render van a Supabase Storage)
+storage/
+imagenes/logos/

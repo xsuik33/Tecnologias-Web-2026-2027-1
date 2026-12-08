@@ -1,38 +1,77 @@
 <?php
-// Vista 15 · Perfil corporativo
-
-// base de datos: SELECT * FROM empresa WHERE id_usuario = $_SESSION['id_usuario']
-$empresa = [
-    'nombre_comercial' => 'Nubia Digital',
-    'sector'           => 'Tecnología y software',
-    'tamanio'          => 'mediana',
-    'sitio_web'        => 'nubia.example',
-    'descripcion'      => 'Creamos soluciones digitales centradas en las personas para escuelas y gobiernos. Impulsamos el talento joven con proyectos reales, mentoría y una cultura de colaboración.',
-    'mision'           => 'Hacer que la tecnología pública sea fácil de usar para cualquier persona.',
-    'vision'           => 'Ser en 2030 el estudio de referencia en servicios digitales accesibles de Latinoamérica.',
-    'razon_social'     => 'Nubia Digital S.A. de C.V.',
-    'rfc'              => 'NDI210315AB1',
-    'constancia'       => 'constancia_nubia.pdf',
-    'fecha_validacion' => '9 nov',
-    'direccion'        => 'Av. del Talento 120, piso 4, col. Centro',
-    'ciudad'           => 'Cuauhtémoc, Ciudad de México',
-    'contacto'         => 'Ana',
-    'apellidos'        => 'Torres Gómez',
-    'cargo'            => 'Coordinadora de Talento',
-    'telefono'         => '55 5550 0140',
-    'correo'           => 'talento@nubia.example',
-];
-
-$mensaje = '';
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // base de datos: UPDATE empresa SET nombre_comercial = ?, sector = ?, ... WHERE id_usuario = ?
-    foreach (['nombre_comercial', 'sector', 'tamanio', 'sitio_web', 'descripcion', 'mision', 'vision', 'direccion', 'ciudad', 'contacto', 'apellidos', 'cargo', 'telefono', 'correo'] as $campo) {
-        if (isset($_POST[$campo])) $empresa[$campo] = trim($_POST[$campo]);
-    }
-    $mensaje = 'Cambios guardados.';
-}
+// Vista 15 · Perfil corporativo — Saúl. Conectada a la base.
+require_once __DIR__ . '/includes/app.php';
+require_once __DIR__ . '/includes/archivos.php';
+requerir_rol('empresa');
+$em = empresa_actual();
 
 $tamanios = ['micro' => 'Micro (1–10)', 'pequena' => 'Pequeña (11–50)', 'mediana' => 'Mediana (51–250)', 'grande' => 'Grande (250+)'];
+$estados = catalogo_estados();
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_verificar();
+    $t = fn($k, $max) => mb_substr(trim($_POST[$k] ?? ''), 0, $max);
+    $err = [];
+    foreach (['nombre_comercial' => 'el nombre comercial', 'sector' => 'el sector', 'direccion' => 'la dirección', 'ciudad' => 'la ciudad',
+              'contacto' => 'el nombre del contacto', 'apellidos' => 'los apellidos del contacto'] as $k => $txt) {
+        if ($t($k, 200) === '') $err[] = "Escribe $txt.";
+    }
+    if (!isset($tamanios[$_POST['tamanio'] ?? ''])) $err[] = 'Elige el tamaño.';
+    if (!isset($estados[(int)($_POST['id_estado'] ?? 0)])) $err[] = 'Elige el estado.';
+    $tel = preg_replace('/\D/', '', $_POST['telefono'] ?? '');
+    if (strlen($tel) !== 10) $err[] = 'El teléfono debe tener 10 dígitos.';
+    if (!filter_var($_POST['correo'] ?? '', FILTER_VALIDATE_EMAIL)) $err[] = 'El correo corporativo no es válido.';
+    $web = $t('sitio_web', 200);
+    if ($web !== '' && !preg_match('#^https?://#', $web)) $web = 'https://' . $web;
+    if ($web !== '' && !filter_var($web, FILTER_VALIDATE_URL)) $err[] = 'El sitio web no es válido.';
+
+    if (!$err) {
+        consulta('UPDATE empresa SET nombre_comercial = ?, sector = ?, tamanio_empresa = ?, sitio_web = ?, descripcion = ?, mision = ?, vision = ?,
+                         direccion = ?, ciudad = ?, id_estado = ?, nombre_contacto_rh = ?, apellidos_contacto_rh = ?, cargo_contacto = ?,
+                         telefono_contacto = ?, correo_corporativo = ? WHERE id_empresa = ?',
+            [$t('nombre_comercial', 120), $t('sector', 80), $_POST['tamanio'], $web ?: null, $t('descripcion', 1000) ?: null,
+             $t('mision', 400) ?: null, $t('vision', 400) ?: null, $t('direccion', 200), $t('ciudad', 100), (int)$_POST['id_estado'],
+             $t('contacto', 80), $t('apellidos', 100), $t('cargo', 80) ?: null, $tel, mb_strtolower(trim($_POST['correo'])), $em['id_empresa']]);
+        if (!empty($_FILES['logo']['name'])) {
+            try {
+                consulta('UPDATE empresa SET logo_url = ? WHERE id_empresa = ?', [guardar_logo($_FILES['logo'], (int)$em['id_empresa']), $em['id_empresa']]);
+            } catch (RuntimeException $ex) {
+                $err[] = $ex->getMessage();
+            }
+        }
+    }
+    foreach ($err as $x) flash('error', $x);
+    if (!$err) flash('ok', '✓ Cambios guardados.');
+    redirigir('empresa_perfil.php');
+}
+
+$empresa = [
+    'nombre_comercial' => $em['nombre_comercial'],
+    'sector'           => $em['sector'],
+    'tamanio'          => $em['tamanio_empresa'],
+    'sitio_web'        => $em['sitio_web'] ?? '',
+    'descripcion'      => $em['descripcion'] ?? '',
+    'mision'           => $em['mision'] ?? '',
+    'vision'           => $em['vision'] ?? '',
+    'razon_social'     => $em['razon_social'],
+    'rfc'              => $em['rfc'],
+    'constancia'       => 'constancia_' . $em['rfc'] . '.pdf',
+    'fecha_validacion' => $em['fecha_validacion'] ? fecha_corta($em['fecha_validacion']) : null,
+    'direccion'        => $em['direccion'],
+    'ciudad'           => $em['ciudad'],
+    'id_estado'        => $em['id_estado'],
+    'estado'           => $em['estado'],
+    'contacto'         => $em['nombre_contacto_rh'],
+    'apellidos'        => $em['apellidos_contacto_rh'],
+    'cargo'            => $em['cargo_contacto'] ?? '',
+    'telefono'         => $em['telefono_contacto'],
+    'correo'           => $em['correo_corporativo'],
+    'logo'             => $em['logo_url'],
+];
+$centros_activos = (int)valor("SELECT count(*) FROM centro_educativo WHERE estatus = 'activo'");
+$logo_html = $empresa['logo']
+    ? '<img src="' . e($empresa['logo']) . '" alt="Logotipo" style="width:100%;height:100%;object-fit:contain;border-radius:inherit;background:#fff">'
+    : null;
 
 $titulo_pagina = 'Perfil corporativo';
 $breadcrumb_actual = 'Reclutamiento / <span>Perfil corporativo</span>';
@@ -41,7 +80,8 @@ $menu_activo = 'perfil';
 include 'css/layout_empresa_inicio.php';
 ?>
 
-<form method="post" action="empresa_perfil.php">
+<form method="post" action="empresa_perfil.php" enctype="multipart/form-data">
+<?php echo csrf_campo(); ?>
 <div class="view-header">
     <div>
         <div class="eyebrow">LO QUE VERÁN LOS CANDIDATOS</div>
@@ -54,9 +94,7 @@ include 'css/layout_empresa_inicio.php';
     </div>
 </div>
 
-<?php if ($mensaje): ?>
-    <div class="callout callout-verde" style="margin-bottom:16px;">✓ <?php echo $mensaje; ?></div>
-<?php endif; ?>
+
 
 <div class="grid-2-1">
     <div class="stack">
@@ -81,7 +119,7 @@ include 'css/layout_empresa_inicio.php';
                 </div>
                 <div class="form-group">
                     <label>Sitio web</label>
-                    <input type="text" name="sitio_web" class="form-control" maxlength="200" value="<?php echo htmlspecialchars($empresa['sitio_web']); ?>">
+                    <input type="text" name="sitio_web" class="form-control" maxlength="200" placeholder="https://tuempresa.com" value="<?php echo htmlspecialchars($empresa['sitio_web']); ?>">
                 </div>
                 <div class="form-group full">
                     <label>Descripción</label>
@@ -106,12 +144,12 @@ include 'css/layout_empresa_inicio.php';
         </div>
 
         <div class="card">
-            <div class="card-title-row"><h3>Datos fiscales</h3><span class="muted">Privados · verificados por el administrador el <?php echo $empresa['fecha_validacion']; ?></span></div>
+            <div class="card-title-row"><h3>Datos fiscales</h3><span class="muted">Privados · <?php echo $empresa['fecha_validacion'] ? 'verificados por el administrador el ' . $empresa['fecha_validacion'] : 'en revisión por el administrador'; ?></span></div>
             <div class="form-grid-2">
                 <div class="form-group">
                     <label>Razón social</label>
                     <input type="text" class="form-control" readonly value="<?php echo htmlspecialchars($empresa['razon_social']); ?>">
-                    <div class="help-text"><span class="badge-status badge-green">Verificada</span></div>
+                    <div class="help-text"><?php if ($empresa_header['verificada']): ?><span class="badge-status badge-green">Verificada</span><?php else: ?><span class="badge-status badge-amber">Pendiente</span><?php endif; ?></div>
                 </div>
                 <div class="form-group">
                     <label>RFC</label>
@@ -119,18 +157,22 @@ include 'css/layout_empresa_inicio.php';
                 </div>
                 <div class="form-group full">
                     <label>Constancia fiscal</label>
-                    <div class="row"><span class="chip">PDF</span> <?php echo htmlspecialchars($empresa['constancia']); ?></div>
+                    <div class="row"><span class="chip">PDF</span> <a href="ver_constancia.php?id=<?php echo (int)$em['id_empresa']; ?>" target="_blank"><?php echo htmlspecialchars($empresa['constancia']); ?></a></div>
                 </div>
                 <div class="form-group">
                     <label>Dirección <span class="req">*</span></label>
                     <input type="text" name="direccion" class="form-control" maxlength="200" required value="<?php echo htmlspecialchars($empresa['direccion']); ?>">
                 </div>
                 <div class="form-group">
-                    <label>Ciudad y estado <span class="req">*</span></label>
+                    <label>Ciudad o alcaldía <span class="req">*</span></label>
                     <input type="text" name="ciudad" class="form-control" maxlength="100" required value="<?php echo htmlspecialchars($empresa['ciudad']); ?>">
                 </div>
+                <div class="form-group">
+                    <label>Estado <span class="req">*</span></label>
+                    <select name="id_estado" class="form-control" required><?php echo opciones($estados, $empresa['id_estado']); ?></select>
+                </div>
             </div>
-            <div class="callout callout-ambar">Cambiar la razón social o el RFC vuelve a mandar tu cuenta a validación.</div>
+            <div class="callout callout-ambar">La razón social y el RFC solo los cambia el administrador; si cambian, tu cuenta vuelve a validación.</div>
         </div>
 
         <div class="card">
@@ -150,7 +192,7 @@ include 'css/layout_empresa_inicio.php';
                 </div>
                 <div class="form-group">
                     <label>Teléfono <span class="req">*</span></label>
-                    <input type="tel" name="telefono" class="form-control" maxlength="20" required value="<?php echo htmlspecialchars($empresa['telefono']); ?>">
+                    <input type="tel" name="telefono" class="form-control" maxlength="14" placeholder="10 dígitos" required value="<?php echo htmlspecialchars($empresa['telefono']); ?>">
                 </div>
                 <div class="form-group full">
                     <label>Correo corporativo <span class="req">*</span></label>
@@ -164,32 +206,42 @@ include 'css/layout_empresa_inicio.php';
         <div class="card" style="text-align:center;">
             <h3>Logotipo</h3>
             <div style="display:flex; justify-content:center; margin:16px 0;">
-                <div class="company-logo" style="width:96px; height:96px; font-size:34px;"><?php echo htmlspecialchars($empresa_header['iniciales']); ?></div>
+                <div class="company-logo" id="logo-previo" style="width:96px; height:96px; font-size:34px;"><?php echo $logo_html ?? htmlspecialchars($empresa_header['iniciales']); ?></div>
             </div>
-            <!-- entrega final: subir el archivo a storage/logos -->
-            <label class="btn btn-secondary btn-sm">Cambiar logotipo <input type="file" name="logo" accept="image/png,image/jpeg,image/svg+xml" hidden></label>
-            <p class="help-text">PNG, JPG o SVG · cuadrado · máximo 2 MB</p>
+            <label class="btn btn-secondary btn-sm">Cambiar logotipo <input type="file" name="logo" id="logo" accept="image/png,image/jpeg" hidden></label>
+            <p class="help-text">PNG o JPG · cuadrado · máximo 2 MB · se guarda con «Guardar cambios»</p>
         </div>
 
         <div class="card" id="vista-previa">
             <h3 style="margin-bottom:12px;">Vista previa en una vacante</h3>
             <div class="row">
-                <div class="company-logo"><?php echo htmlspecialchars($empresa_header['iniciales']); ?></div>
+                <div class="company-logo"><?php echo $logo_html ?? htmlspecialchars($empresa_header['iniciales']); ?></div>
                 <div>
                     <strong><?php echo htmlspecialchars($empresa['nombre_comercial']); ?></strong>
-                    <div class="muted"><?php echo htmlspecialchars($tamanios[$empresa['tamanio']] ?? ''); ?> · CDMX</div>
+                    <div class="muted"><?php echo htmlspecialchars(($tamanios[$empresa['tamanio']] ?? '') . ' · ' . $empresa['estado']); ?></div>
                 </div>
             </div>
             <p class="muted" style="margin-top:12px;"><strong>Misión.</strong> <?php echo htmlspecialchars($empresa['mision']); ?></p>
             <p class="muted" style="margin-top:6px;"><strong>Visión.</strong> <?php echo htmlspecialchars($empresa['vision']); ?></p>
         </div>
 
-        <div class="callout callout-verde">✓ <strong>Cuenta verificada</strong><br>Puedes publicar en los 11 centros registrados.</div>
+        <?php if ($empresa_header['verificada']): ?>
+            <div class="callout callout-verde">✓ <strong>Cuenta verificada</strong><br>Puedes publicar en los <?php echo $centros_activos; ?> centros registrados.</div>
+        <?php else: ?>
+            <div class="callout callout-ambar"><strong>Validación pendiente</strong><br>Un administrador revisará tu RFC y tu constancia.</div>
+        <?php endif; ?>
     </div>
 </div>
 </form>
 
 <script>
+// Vista previa del logotipo antes de guardar
+document.getElementById('logo').addEventListener('change', function () {
+    var a = this.files[0];
+    if (!a) return;
+    if (a.size > 2 * 1024 * 1024) { alert('El logotipo no debe pasar de 2 MB.'); this.value = ''; return; }
+    document.getElementById('logo-previo').innerHTML = '<img src="' + URL.createObjectURL(a) + '" style="width:100%;height:100%;object-fit:contain;border-radius:inherit">';
+});
 // Contador de caracteres de misión y visión
 document.querySelectorAll('[data-contador]').forEach(function (t) {
     t.addEventListener('input', function () { document.getElementById(t.dataset.contador).textContent = t.value.length; });

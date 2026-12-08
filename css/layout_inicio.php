@@ -1,19 +1,20 @@
 <?php
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+/* Layout del alumno (Andrés). Cada vista define $titulo_pagina, $breadcrumb_actual
+   y $menu_activo y luego incluye este archivo. Los datos salen de la base. */
+require_once __DIR__ . '/../includes/app.php';
+requerir_rol('alumno_egresado');
 
-// conexion a base de datos del login?
-
+$_a = alumno_actual();
 $alumno_header = [
-    'iniciales'         => '',
-    'nombre_corto'      => '',
-    'siglas_centro'     => '',
-    'centro'            => '',
-    'plan_corto'        => '',
-    'total_notifs'      => 0,
-    'total_postuladas'  => 0,
-    'total_guardadas'   => 0,
+    'iniciales'         => iniciales($_a['nombre'], $_a['apellido_paterno']),
+    'nombre_corto'      => $_a['nombre'] . ' ' . $_a['apellido_paterno'],
+    'siglas_centro'     => $_a['siglas_centro'] . ' · ' . $_a['siglas_institucion'],
+    'siglas_institucion'=> $_a['siglas_institucion'],
+    'centro'            => $_a['centro'],
+    'plan_corto'        => $_a['carrera'] . ' ' . $_a['anio_vigencia'],
+    'total_notifs'      => notificaciones_sin_leer(),
+    'total_postuladas'  => (int)valor('SELECT count(*) FROM postulacion WHERE id_egresado = ?', [$_a['id_egresado']]),
+    'total_guardadas'   => (int)valor('SELECT count(*) FROM vacante_guardada WHERE id_egresado = ?', [$_a['id_egresado']]),
 ];
 ?>
 <!DOCTYPE html>
@@ -28,8 +29,7 @@ $alumno_header = [
 
 <header class="topbar">
     <div class="topbar-left">
-        <!-- cambiar a vista de inicio, la 10 creo -->
-        <a href="alumno_vacantes.php" class="logo-nexo">
+        <a href="alumno_panel.php" class="logo-nexo">
              nexo
         </a>
         <div class="breadcrumb">
@@ -40,11 +40,11 @@ $alumno_header = [
     <div class="topbar-right">
         <!-- a la vista 12 Búsqueda de Bolsa de vacantes -->
         <form action="alumno_vacantes.php" method="get">
-            <input type="text" name="q" class="global-search" placeholder="Buscar vacantes, personas o empresas">
+            <input type="text" name="q" class="global-search" placeholder="Buscar vacantes, personas o empresas" value="<?php echo e($_GET['q'] ?? ''); ?>">
         </form>
 
         <!-- a la vista 19 de Notificaciones -->
-        <a href="#" class="notif-btn" title="Notificaciones">
+        <a href="notificaciones.php" class="notif-btn" title="Notificaciones">
             🔔 <span class="notif-badge"><?php echo (int)$alumno_header['total_notifs']; ?></span>
         </a>
         <!-- modificar con la base de datos -->
@@ -62,7 +62,7 @@ $alumno_header = [
     <aside class="sidebar">
         <div>
             <div class="school-box">
-                <div class="school-badge">IPN</div>
+                <div class="school-badge"><?php echo e($alumno_header['siglas_institucion']); ?></div>
                 <div>
                     <strong><?php echo htmlspecialchars($alumno_header['centro'] ?: 'Centro académico'); ?></strong>
                     <span><?php echo htmlspecialchars($alumno_header['plan_corto'] ?: 'Plan de estudios'); ?></span>
@@ -73,7 +73,7 @@ $alumno_header = [
             <ul class="nav-menu">
                 <li>
                     <!-- a la vista 10 de Panel del alumno -->
-                    <a href="#" class="<?php echo (($menu_activo ?? '') === 'inicio') ? 'active' : ''; ?>"> Inicio</a>
+                    <a href="alumno_panel.php" class="<?php echo (($menu_activo ?? '') === 'inicio') ? 'active' : ''; ?>"> Inicio</a>
                 </li>
                 <li>
                     <!-- a la vista 11 de Mi currículum -->
@@ -92,7 +92,7 @@ $alumno_header = [
                 </li>
                 <li>
                     <!-- a la vista 15 de Vacantes guardadas -->
-                    <a href="#" class="<?php echo (($menu_activo ?? '') === 'guardadas') ? 'active' : ''; ?>">
+                    <a href="alumno_guardadas.php" class="<?php echo (($menu_activo ?? '') === 'guardadas') ? 'active' : ''; ?>">
                         <span> Guardadas</span>
                         <span class="nav-count"><?php echo (int)$alumno_header['total_guardadas']; ?></span>
                     </a>
@@ -103,11 +103,17 @@ $alumno_header = [
         <div class="sidebar-bottom">
             <ul class="nav-menu">
                 <!-- a la vista 20 de Mi cuenta/Configuración -->
-                <li><a href="#">⚙ Mi cuenta</a></li>
+                <li><a href="cuenta.php" class="<?php echo (($menu_activo ?? '') === 'cuenta') ? 'active' : ''; ?>">⚙ Mi cuenta</a></li>
                 <!-- a la vista 2 de Cerrar sesión/Login -->
-                <li><a href="#">↪ Cerrar sesión</a></li>
+                <li><a href="logout.php">↪ Cerrar sesión</a></li>
             </ul>
         </div>
     </aside>
 
     <main class="main-content">
+        <?php mostrar_flash(); ?>
+        <?php if ($_a['estatus_validacion'] !== 'aprobado'): ?>
+            <div role="status" style="background:#FFF4DB;color:#8A6100;border-radius:10px;padding:10px 14px;margin:0 0 14px;font-size:14px">
+                Tu cuenta está <strong><?php echo e(mb_strtolower(etiqueta($_a['estatus_validacion']))); ?></strong> por tu escuela<?php echo $_a['motivo_rechazo'] ? ': ' . e($_a['motivo_rechazo']) : ''; ?>. Puedes completar tu currículum, pero no ver ni postularte a vacantes hasta que te validen.
+            </div>
+        <?php endif; ?>

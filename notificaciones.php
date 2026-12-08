@@ -1,41 +1,55 @@
 <?php
-// Vista 19 · Notificaciones (común a alumno y empresa)
-// Con ?rol=empresa usa el layout de la empresa; si no, el del alumno.
-
-$rol    = ($_GET['rol'] ?? 'alumno') === 'empresa' ? 'empresa' : 'alumno';
+// Vista 19 · Notificaciones (común a todos los roles) — Saúl. Conectada a la base.
+// El layout se elige según el rol de la sesión (el parámetro ?rol ya no hace falta).
+require_once __DIR__ . '/includes/app.php';
+$u = requerir_rol();
+$rol = $u['rol'] === 'alumno_egresado' ? 'alumno' : ($u['rol'] === 'empresa' ? 'empresa' : 'admin');
 $filtro = $_GET['filtro'] ?? 'todas';
 
-// base de datos: SELECT * FROM notificacion WHERE id_usuario = ? ORDER BY fecha DESC
-// tipo: postulacion | entrevista | cuenta | vacante
-$notificaciones = $rol === 'alumno' ? [
-    ['grupo' => 'Hoy', 'tipo' => 'entrevista', 'icono' => '◷', 'color' => '', 'leida' => false, 'titulo' => 'Nubia Digital agendó tu entrevista',
-     'texto' => 'Frontend Jr. · lunes 24 de noviembre a las 10:00 · en línea', 'acciones' => ['Ver detalles', 'Agregar al calendario'], 'cuando' => 'hace 2 h'],
-    ['grupo' => 'Hoy', 'tipo' => 'postulacion', 'icono' => '☺', 'color' => '', 'leida' => false, 'titulo' => 'Kora Analytics vio tu CV',
-     'texto' => 'Desarrollador web Trainee · tu estado cambió a “CV visto”', 'acciones' => [], 'cuando' => 'hace 5 h'],
-    ['grupo' => 'Hoy', 'tipo' => 'vacante', 'icono' => '★', 'color' => 'ambar', 'leida' => false, 'titulo' => '3 vacantes nuevas para tu perfil',
-     'texto' => 'La mejor: Practicante UI en Cuarzo Studio, 79% compatible', 'acciones' => ['Ver vacantes'], 'cuando' => 'hace 7 h'],
-    ['grupo' => 'Esta semana', 'tipo' => 'postulacion', 'icono' => '!', 'color' => 'rojo', 'leida' => true, 'titulo' => 'La vacante “Becario de ventas” fue dada de baja',
-     'texto' => 'Tu postulación se cerró. Motivo: la vacante solicitaba pagos a los candidatos.', 'acciones' => [], 'cuando' => 'mar'],
-    ['grupo' => 'Esta semana', 'tipo' => 'postulacion', 'icono' => '✕', 'color' => 'rojo', 'leida' => true, 'titulo' => 'Tlali Energía cerró el proceso de Soporte de TI',
-     'texto' => '“Buscamos a alguien con experiencia en redes. ¡Gracias por postularte!”', 'acciones' => [], 'cuando' => 'lun'],
-    ['grupo' => 'Anteriores', 'tipo' => 'cuenta', 'icono' => '✓', 'color' => 'verde', 'leida' => true, 'titulo' => 'Tu cuenta fue validada',
-     'texto' => 'Validación automática por correo institucional alumno.ipn.mx', 'acciones' => [], 'cuando' => '12 nov'],
-] : [
-    ['grupo' => 'Hoy', 'tipo' => 'postulacion', 'icono' => '★', 'color' => 'ambar', 'leida' => false, 'titulo' => '7 candidatos nuevos con más de 80%',
-     'texto' => 'En Frontend Jr. y QA Tester Jr.', 'acciones' => ['Revisar candidatos'], 'cuando' => 'hace 1 h'],
-    ['grupo' => 'Hoy', 'tipo' => 'entrevista', 'icono' => '◷', 'color' => '', 'leida' => false, 'titulo' => 'Valeria Mendoza confirmó su entrevista',
-     'texto' => 'Frontend Jr. · lunes 24 de noviembre a las 10:00 · en línea', 'acciones' => ['Ver postulante'], 'cuando' => 'hace 3 h'],
-    ['grupo' => 'Esta semana', 'tipo' => 'vacante', 'icono' => '!', 'color' => 'ambar', 'leida' => false, 'titulo' => 'QA Tester Jr. cierra mañana',
-     'texto' => 'Amplía la fecha de cierre si aún buscas candidatos.', 'acciones' => ['Editar vacante'], 'cuando' => 'mié'],
-    ['grupo' => 'Anteriores', 'tipo' => 'cuenta', 'icono' => '✓', 'color' => 'verde', 'leida' => true, 'titulo' => 'Tu empresa fue aprobada',
-     'texto' => 'El administrador revisó tu RFC y tu constancia. Ya puedes publicar vacantes.', 'acciones' => [], 'cuando' => '9 nov'],
-];
+// Abrir una notificación: se marca como leída y lleva a su enlace
+if (isset($_GET['abrir'])) {
+    $n = fila('SELECT enlace FROM notificacion WHERE id_notificacion = ? AND id_usuario = ?', [(int)$_GET['abrir'], $u['id_usuario']]);
+    consulta('UPDATE notificacion SET leida = TRUE WHERE id_notificacion = ? AND id_usuario = ?', [(int)$_GET['abrir'], $u['id_usuario']]);
+    $destino = $n['enlace'] ?? '';
+    redirigir(preg_match('/^[a-z_]+\.php(\?[\w=&%.-]*)?(#[a-z]+)?$/', $destino) ? $destino : 'notificaciones.php');
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // base de datos: UPDATE notificacion SET leida = 1 WHERE id_usuario = ?
-    foreach ($notificaciones as &$n) $n['leida'] = true;
-    unset($n);
+    csrf_verificar();
+    if (isset($_POST['guardar_pref'])) {
+        $pref = array_map('intval', $_POST['pref'] ?? []);
+        consulta('UPDATE usuario SET correo_procesos = ?, correo_vacantes = ?, correo_resumen = ?, correo_escuela = ? WHERE id_usuario = ?',
+            array_merge(array_map(fn($i) => in_array($i, $pref, true) ? 'true' : 'false', [0, 1, 2, 3]), [$u['id_usuario']]));
+        flash('ok', 'Preferencias guardadas.');
+    } else {
+        consulta('UPDATE notificacion SET leida = TRUE WHERE id_usuario = ? AND NOT leida', [$u['id_usuario']]);
+        flash('ok', 'Marcaste todas como leídas.');
+    }
+    redirigir('notificaciones.php?filtro=' . urlencode($filtro));
 }
+
+// tipo en la base: validacion | postulacion | entrevista | sistema
+$ICONOS = ['validacion' => ['✓', 'verde'], 'postulacion' => ['☺', ''], 'entrevista' => ['◷', ''], 'sistema' => ['★', 'ambar']];
+$TITULOS = ['validacion' => 'Cuenta', 'postulacion' => 'Postulación', 'entrevista' => 'Entrevista', 'sistema' => 'Aviso'];
+$notificaciones = [];
+foreach (filas('SELECT * FROM notificacion WHERE id_usuario = ? ORDER BY fecha DESC LIMIT 100', [$u['id_usuario']]) as $r) {
+    $t = strtotime($r['fecha']);
+    $rojo = preg_match('/rechaz|baja|cerró/i', $r['mensaje']);
+    $notificaciones[] = [
+        'id'      => $r['id_notificacion'],
+        'grupo'   => date('Y-m-d', $t) === date('Y-m-d') ? 'Hoy' : ($t >= strtotime('-7 days') ? 'Esta semana' : 'Anteriores'),
+        'tipo'    => $r['tipo'] === 'validacion' ? 'cuenta' : $r['tipo'],
+        'icono'   => $rojo ? '!' : $ICONOS[$r['tipo']][0],
+        'color'   => $rojo ? 'rojo' : $ICONOS[$r['tipo']][1],
+        'leida'   => $r['leida'],
+        'titulo'  => $TITULOS[$r['tipo']],
+        'texto'   => $r['mensaje'],
+        'enlace'  => $r['enlace'],
+        'cuando'  => hace($r['fecha']),
+    ];
+}
+$prefs = fila('SELECT correo_procesos, correo_vacantes, correo_resumen, correo_escuela FROM usuario WHERE id_usuario = ?', [$u['id_usuario']]);
+$prefs = array_values($prefs);
 
 $sin_leer = count(array_filter($notificaciones, fn($n) => !$n['leida']));
 $visibles = array_filter($notificaciones, function ($n) use ($filtro) {
@@ -50,6 +64,10 @@ $menu_activo = 'notificaciones';
 if ($rol === 'empresa') {
     $breadcrumb_actual = 'Reclutamiento / <span>Notificaciones</span>';
     include 'css/layout_empresa_inicio.php';
+} elseif ($rol === 'admin') {
+    $breadcrumb_actual = 'Administración / <span>Notificaciones</span>';
+    $admin_css_app = true;
+    include 'css/layout_admin_inicio.php';
 } else {
     $breadcrumb_actual = 'Mi espacio / <span>Notificaciones</span>';
     include 'css/layout_inicio.php';
@@ -64,13 +82,14 @@ if ($rol === 'empresa') {
         <p class="view-subtitle">Validaciones, cambios de estado y entrevistas. También te llegan por correo.</p>
     </div>
     <form method="post" class="header-actions">
+        <?php echo csrf_campo(); ?>
         <button type="submit" class="btn btn-secondary">Marcar todas como leídas</button>
     </form>
 </div>
 
 <div class="pill-tabs">
     <?php foreach ($filtros as $k => $t): ?>
-        <a href="?rol=<?php echo $rol; ?>&filtro=<?php echo $k; ?>" class="pill-tab <?php echo $filtro === $k ? 'active' : ''; ?>"><?php echo $t; ?></a>
+        <a href="?filtro=<?php echo $k; ?>" class="pill-tab <?php echo $filtro === $k ? 'active' : ''; ?>"><?php echo $t; ?></a>
     <?php endforeach; ?>
 </div>
 
@@ -85,11 +104,11 @@ if ($rol === 'empresa') {
             <div class="notif-item <?php echo $n['leida'] ? '' : 'unread'; ?>">
                 <div class="notif-icon <?php echo $n['color']; ?>"><?php echo $n['icono']; ?></div>
                 <div class="notif-body">
-                    <strong><?php echo htmlspecialchars($n['titulo']); ?></strong>
-                    <div class="muted"><?php echo htmlspecialchars($n['texto']); ?></div>
-                    <?php if ($n['acciones']): ?>
+                    <strong><?php echo htmlspecialchars($n['texto']); ?></strong>
+                    <div class="muted"><?php echo htmlspecialchars($n['titulo']); ?></div>
+                    <?php if ($n['enlace'] || !$n['leida']): ?>
                         <div class="row" style="margin-top:8px;">
-                            <?php foreach ($n['acciones'] as $i => $a): ?><a href="#" class="btn <?php echo $i ? 'btn-secondary' : 'btn-primary'; ?> btn-sm"><?php echo $a; ?></a><?php endforeach; ?>
+                            <a href="notificaciones.php?abrir=<?php echo (int)$n['id']; ?>" class="btn <?php echo $n['leida'] ? 'btn-secondary' : 'btn-primary'; ?> btn-sm"><?php echo $n['enlace'] ? 'Ver' : 'Marcar como leída'; ?></a>
                         </div>
                     <?php endif; ?>
                 </div>
@@ -99,15 +118,17 @@ if ($rol === 'empresa') {
         <?php if ($visibles): ?></div><?php else: ?><div class="card muted" style="text-align:center;">No hay notificaciones con ese filtro.</div><?php endif; ?>
     </div>
 
-    <form class="card" method="post" action="?rol=<?php echo $rol; ?>">
+    <form class="card" method="post" action="notificaciones.php">
+        <?php echo csrf_campo(); ?>
         <h3>Cómo quieres recibirlas</h3>
         <p class="muted" style="margin-bottom:10px;">Elige qué avisos te llegan también por correo</p>
         <?php foreach (($rol === 'alumno'
             ? ['Entrevistas y cambios de estado', 'Vacantes nuevas para mi perfil', 'Resumen semanal', 'Avisos de mi escuela']
-            : ['Postulaciones nuevas', 'Confirmaciones de entrevista', 'Vacantes por cerrar', 'Resumen semanal']) as $i => $op): ?>
-            <label class="switch-row"><?php echo $op; ?> <input type="checkbox" name="pref[]" value="<?php echo $i; ?>" <?php echo $i !== 2 ? 'checked' : ''; ?>></label>
+            : ($rol === 'empresa' ? ['Postulaciones nuevas', 'Confirmaciones de entrevista', 'Resumen semanal', 'Avisos de la plataforma']
+                                  : ['Cuentas por validar', 'Reportes de vacantes', 'Resumen semanal', 'Avisos de la plataforma'])) as $i => $op): ?>
+            <label class="switch-row"><?php echo $op; ?> <input type="checkbox" name="pref[]" value="<?php echo $i; ?>" <?php echo $prefs[$i] ? 'checked' : ''; ?>></label>
         <?php endforeach; ?>
-        <!-- base de datos: guardar preferencias (entrega final) -->
+        <button type="submit" name="guardar_pref" value="1" class="btn btn-secondary btn-sm" style="margin-top:10px;">Guardar preferencias</button>
     </form>
 </div>
 

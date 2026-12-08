@@ -1,0 +1,9 @@
+# Seguridad básica en Apache (Render)
+Options -Indexes
+RedirectMatch 404 ^/(includes|config|database|storage|2_Diseno)(/|$)
+RedirectMatch 404 /\.(git|env)
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>

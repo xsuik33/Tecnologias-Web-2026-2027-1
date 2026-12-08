@@ -341,3 +341,7 @@ a {
         grid-template-columns: 1fr;
     }
 }
+/* Logo dentro del cuadro blanco del encabezado */
+.brand { display: inline-flex; align-items: center; gap: 12px; text-decoration: none; }
+.brand-icon { width: 46px; height: 46px; flex: 0 0 46px; border-radius: 10px; background: #fff; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.brand-icon img { width: 100%; height: 100%; object-fit: contain; display: block; }

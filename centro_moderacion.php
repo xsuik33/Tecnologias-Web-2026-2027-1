@@ -107,6 +107,7 @@ $reglas_publicacion = [
     'La empresa existe y está validada (RFC y constancia)',
     'La descripción corresponde al puesto y no es una vacante duplicada',
 ];
+$logo_empresa_default = '';
 $centro = ['nombre_centro' => $global ? 'TODOS LOS CENTROS' : $ad['siglas_centro']];
 
 $titulo_pagina = 'Moderación de vacantes';

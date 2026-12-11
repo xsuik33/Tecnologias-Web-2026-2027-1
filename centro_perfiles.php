@@ -1,6 +1,4 @@
 <?php
-// Vista 07 · Perfiles y habilidades (administrador de centro).
-// Estructura visual de vistas1.zip; perfiles y catálogo conectados a la base — Saúl.
 require_once __DIR__ . '/includes/app.php';
 requerir_rol('admin_centro');
 $ad = admin_actual();
@@ -30,12 +28,13 @@ if (es_post()) {
         } else flash('error', 'No se puede eliminar: hay alumnos o vacantes que usan este perfil.');
         redirigir("centro_perfiles.php?plan=$plan_post");
     }
-    $nombre = trim($_POST['nombre_perfil'] ?? '');
-    $desc = trim($_POST['descripcion_perfil'] ?? '');
+    $nombre = limpiar($_POST['nombre_perfil'] ?? '');
+    $desc = limpiar($_POST['descripcion_perfil'] ?? '');
     $habs = array_unique(array_map('intval', $_POST['hab'] ?? []));
     $err = null;
     if (!isset($planes[$plan_post])) $err = 'Elige un plan de tu centro.';
     elseif ($nombre === '' || mb_strlen($nombre) > 100) $err = 'Escribe el nombre del perfil (máximo 100 caracteres).';
+    elseif (mb_strlen($desc) > 500) $err = 'La descripción admite hasta 500 caracteres.';
     elseif (count($habs) < 3) $err = 'Elige al menos 3 habilidades del catálogo.';
     elseif (valor('SELECT 1 FROM perfil WHERE id_plan = ? AND lower(nombre_perfil) = lower(?) AND id_perfil <> ?', [$plan_post, $nombre, $id_perfil])) $err = 'Ese plan ya tiene un perfil con ese nombre.';
     elseif ($id_perfil && !valor('SELECT 1 FROM perfil f JOIN plan_estudios p USING (id_plan) WHERE f.id_perfil = ? AND p.id_centro = ?', [$id_perfil, $idC])) $err = 'Ese perfil no es de tu centro.';
@@ -184,7 +183,7 @@ include 'css/layout_admin_inicio.php';
       <?php endif; ?>
 
       <script>
-      // Chips del catálogo: un clic las pasa a "Habilidades del perfil" y otro las regresa.
+      // clic en una habilidad y se pasa al perfil, otro clic y se regresa
       (function () {
         var sel = document.getElementById('sel-habs'), cat = document.getElementById('cat-habs');
         if (!sel) return;

@@ -1,15 +1,12 @@
 <?php
-// Vista 05 · Panel del centro (administrador de centro).
-// Estructura visual de vistas1.zip; datos reales del centro de la sesión — Saúl.
 require_once __DIR__ . '/includes/app.php';
 requerir_rol('admin_centro');
 $ad = admin_actual();
 $idC = (int)$ad['id_centro'];
 
-// Alumnos del centro = los que están en algún plan de estudios del centro
 $ALUMNOS = "alumno_egresado a JOIN plan_estudios p USING (id_plan) JOIN usuario u ON u.id_usuario = a.id_usuario";
 
-// Reporte del centro en CSV
+// aquí se arma el CSV que se descarga
 if (isset($_GET['reporte'])) {
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="reporte_' . $ad['siglas_centro'] . '.csv"');
@@ -25,7 +22,7 @@ if (isset($_GET['reporte'])) {
 
 $pend_alumnos = (int)valor("SELECT count(*) FROM $ALUMNOS WHERE p.id_centro = ? AND a.estatus_validacion = 'pendiente'", [$idC]);
 $egresados = filas("SELECT p.carrera, count(*) AS total,
-                           count(*) FILTER (WHERE EXISTS (SELECT 1 FROM postulacion x WHERE x.id_egresado = a.id_egresado AND x.estatus = 'seleccionado')) AS empleados
+                           COALESCE(SUM(CASE WHEN EXISTS (SELECT 1 FROM postulacion x WHERE x.id_egresado = a.id_egresado AND x.estatus = 'seleccionado') THEN 1 ELSE 0 END), 0) AS empleados
                       FROM $ALUMNOS WHERE p.id_centro = ? AND a.estatus_validacion = 'aprobado' GROUP BY p.carrera ORDER BY p.carrera", [$idC]);
 $tot = array_sum(array_column($egresados, 'total'));
 $emp = array_sum(array_column($egresados, 'empleados'));
@@ -35,7 +32,7 @@ $kpis = [
     'detalle_validaciones' => $pend_alumnos ? 'alumnos sin validación automática' : 'todo al día',
     'alumnos_validados'    => (int)valor("SELECT count(*) FROM $ALUMNOS WHERE p.id_centro = ? AND a.estatus_validacion = 'aprobado'", [$idC]),
     'alumnos_mes'          => (int)valor("SELECT count(*) FROM $ALUMNOS WHERE p.id_centro = ? AND a.estatus_validacion = 'aprobado'
-                                          AND COALESCE(a.fecha_validacion, u.fecha_registro) >= date_trunc('month', now())", [$idC]),
+                                          AND COALESCE(a.fecha_validacion, u.fecha_registro) >= DATE_FORMAT(NOW(), '%Y-%m-01')", [$idC]),
     'vacantes_activas'     => (int)valor("SELECT count(*) FROM vacante v JOIN vacante_centro vc USING (id_vacante)
                                           WHERE vc.id_centro = ? AND v.estatus = 'publicada' AND (v.fecha_cierre IS NULL OR v.fecha_cierre >= CURRENT_DATE)", [$idC]),
     'empleabilidad_pct'    => $tot ? (int)round(100 * $emp / $tot) : 0,
@@ -52,7 +49,7 @@ foreach (filas("SELECT a.id_egresado, a.nombre, a.apellido_paterno, a.boleta_mat
 }
 $empleabilidad_carreras = array_map(fn($r) => ['carrera' => $r['carrera'] . ' (' . $r['total'] . ')', 'porcentaje' => $r['total'] ? round(100 * $r['empleados'] / $r['total']) : 0], $egresados);
 
-$rep = fila("SELECT count(DISTINCT r.id_vacante) AS n, string_agg(DISTINCT v.titulo, ', ') AS titulos
+$rep = fila("SELECT count(DISTINCT r.id_vacante) AS n, GROUP_CONCAT(DISTINCT v.titulo SEPARATOR ', ') AS titulos
                FROM reporte_vacante r JOIN vacante v USING (id_vacante) JOIN vacante_centro vc USING (id_vacante)
               WHERE r.estatus = 'pendiente' AND vc.id_centro = ?", [$idC]);
 $reporte_vacantes = ['cantidad' => (int)$rep['n'], 'descripcion' => $rep['n'] ? 'Reportadas por tus alumnos: ' . $rep['titulos'] . '.' : 'Ningún alumno ha reportado vacantes dirigidas a tu centro.'];

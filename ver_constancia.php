@@ -1,6 +1,4 @@
 <?php
-/* Muestra la constancia fiscal en PDF. Solo la ven la propia empresa, el
-   administrador global y los administradores de centro (que validan empresas). */
 require_once __DIR__ . '/includes/app.php';
 require_once __DIR__ . '/includes/archivos.php';
 $u = requerir_rol('empresa', 'admin_global', 'admin_centro');

@@ -1,7 +1,4 @@
 <?php
-/* VISTA 11 · MI CURRÍCULUM (Datos / Experiencia / Idiomas) — Andrés.
-   Conectada a la base por Kukulkán Nexus. Cada "+ Agregar" y "Quitar" usa su
-   propio formulario (atributo form=) para no anidar formularios. */
 require_once __DIR__ . '/includes/app.php';
 require_once __DIR__ . '/includes/archivos.php';
 requerir_rol('alumno_egresado');
@@ -12,7 +9,7 @@ if (!in_array($tab, ['datos', 'experiencia', 'idiomas'])) {
     $tab = 'datos';
 }
 
-// Todo alumno tiene un CV; si por algo no existe, se crea.
+// todo alumno debe tener CV; si no hay, se crea
 $idCv = (int)($al['id_curriculum'] ?: valor("INSERT INTO curriculum (id_egresado, estatus_academico) VALUES (?, 'estudiante') RETURNING id_curriculum", [$al['id_egresado']]));
 $volver = "alumno_cv.php?tab=$tab";
 
@@ -24,17 +21,29 @@ $ESTATUS   = ['estudiante' => 'Estudiante', 'pasante' => 'Pasante', 'titulado' =
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verificar();
     $accion = $_POST['accion'] ?? 'guardar';
-    $txt = fn($k, $max = 200) => mb_substr(trim($_POST[$k] ?? ''), 0, $max) ?: null;
+    $txt = fn($k, $max = 200) => mb_substr(limpiar($_POST[$k] ?? ''), 0, $max) ?: null;
     $errores = [];
+    // largo máximo de cada campo del CV (igual que en la base)
+    $LARGOS = ['puesto' => 100, 'organizacion' => 120, 'ubicacion_exp' => 80, 'logros' => 1000, 'certificacion' => 100,
+               'nombre_cert' => 120, 'emisor' => 100, 'url_cert' => 300, 'linkedin' => 150, 'github' => 200];
+    foreach ($LARGOS as $k => $max) {
+        if (isset($_POST[$k]) && mb_strlen(limpiar($_POST[$k])) > $max) $errores[] = "Uno de los campos pasa de $max caracteres; acórtalo.";
+    }
+    if ($errores) $accion = 'nada';   // si algo se pasa del límite no se guarda nada
 
     switch ($accion) {
-        case 'guardar':   // botón "Guardar cambios" (visibilidad y PDF en cualquier pestaña)
+        case 'guardar':
             if ($tab === 'datos') {
                 $perfil = (int)($_POST['perfil'] ?? 0);
                 if (!valor('SELECT 1 FROM perfil WHERE id_perfil = ? AND id_plan = ?', [$perfil, $al['id_plan']])) $perfil = null;
                 $estatus = isset($ESTATUS[$_POST['estatus'] ?? '']) ? $_POST['estatus'] : 'estudiante';
-                $tel = preg_replace('/\D/', '', $_POST['telefono'] ?? '');
+                $tel = (preg_match('/^[0-9 ()+-]*$/', limpiar($_POST['telefono'] ?? '')) ? preg_replace('/\D/', '', limpiar($_POST['telefono'] ?? '')) : 'x');
                 if ($tel !== '' && strlen($tel) !== 10) $errores[] = 'El teléfono debe tener 10 dígitos.';
+                $anio = trim((string)($_POST['anio_egreso'] ?? ''));
+                if ($anio !== '' && (!ctype_digit($anio) || (int)$anio < 1950 || (int)$anio > (int)date('Y') + 6))
+                    $errores[] = 'El año de egreso va de 1950 a ' . ((int)date('Y') + 6) . '.';
+                if (mb_strlen(limpiar($_POST['objetivo'] ?? '')) > 500) $errores[] = 'El objetivo profesional admite hasta 500 caracteres.';
+                if (mb_strlen(limpiar($_POST['ubicacion'] ?? '')) > 80) $errores[] = 'La ubicación admite hasta 80 caracteres.';
                 foreach (['linkedin', 'github'] as $k) {
                     if (($u = $txt($k)) && !filter_var($u, FILTER_VALIDATE_URL)) $errores[] = 'El enlace de ' . ($k === 'linkedin' ? 'LinkedIn' : 'GitHub o portafolio') . ' debe empezar con https://';
                 }
@@ -80,7 +89,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'agregar_hab':
             if (!isset($NIVELES[$_POST['nivel'] ?? '']) || !(int)($_POST['id_habilidad'] ?? 0)) $errores[] = 'Elige la habilidad y su nivel.';
             else consulta('INSERT INTO curriculum_habilidad (id_curriculum, id_habilidad, nivel_dominio, anios_experiencia) VALUES (?, ?, ?, ?)
-                           ON CONFLICT (id_curriculum, id_habilidad) DO UPDATE SET nivel_dominio = EXCLUDED.nivel_dominio, anios_experiencia = EXCLUDED.anios_experiencia',
+                           ON DUPLICATE KEY UPDATE nivel_dominio = VALUES(nivel_dominio), anios_experiencia = VALUES(anios_experiencia)',
                 [$idCv, (int)$_POST['id_habilidad'], $_POST['nivel'], ($_POST['anios'] ?? '') !== '' ? min(50, max(0, (float)$_POST['anios'])) : null]);
             break;
 
@@ -91,7 +100,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'agregar_idi':
             if (!isset($MCER[$_POST['nivel_mcer'] ?? '']) || !(int)($_POST['id_idioma'] ?? 0)) $errores[] = 'Elige el idioma y su nivel.';
             else consulta('INSERT INTO curriculum_idioma (id_curriculum, id_idioma, nivel_mcer, certificacion_oficial) VALUES (?, ?, ?, ?)
-                           ON CONFLICT (id_curriculum, id_idioma) DO UPDATE SET nivel_mcer = EXCLUDED.nivel_mcer, certificacion_oficial = EXCLUDED.certificacion_oficial',
+                           ON DUPLICATE KEY UPDATE nivel_mcer = VALUES(nivel_mcer), certificacion_oficial = VALUES(certificacion_oficial)',
                 [$idCv, (int)$_POST['id_idioma'], $_POST['nivel_mcer'], $txt('certificacion', 100)]);
             break;
 
@@ -121,10 +130,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         consulta('UPDATE curriculum SET fecha_actualizacion = now() WHERE id_curriculum = ?', [$idCv]);
         flash('ok', '✓ Cambios guardados correctamente.');
     }
-    redirigir($volver);   // patrón POST → redirección → GET (recargar no repite la acción)
+    redirigir($volver);   // redirigimos para que al recargar no se repita lo que hizo
 }
 
-// ----- Lectura del CV -----
 $al = fila('SELECT a.*, cv.*, p.carrera, p.anio_vigencia, c.nombre AS centro, i.nombre AS institucion
               FROM alumno_egresado a JOIN curriculum cv USING (id_egresado)
               JOIN plan_estudios p ON p.id_plan = a.id_plan JOIN centro_educativo c ON c.id_centro = p.id_centro
@@ -167,7 +175,6 @@ $catalogo_hab = filas('SELECT id_habilidad, nombre_habilidad FROM habilidad
 $catalogo_idi = filas('SELECT id_idioma, nombre FROM idioma ORDER BY nombre');
 $perfiles = array_column(filas('SELECT id_perfil, nombre_perfil FROM perfil WHERE id_plan = ? ORDER BY nombre_perfil', [$al['id_plan']]), 'nombre_perfil', 'id_perfil');
 
-// Sugerencia: el idioma y nivel que más piden las vacantes activas del centro
 $sugerencia = fila("SELECT i.nombre, ri.nivel_minimo, count(*) AS n FROM requisito_idioma ri JOIN idioma i USING (id_idioma)
                       JOIN vacante v USING (id_vacante) JOIN vacante_centro vc USING (id_vacante)
                      WHERE v.estatus = 'publicada' AND vc.id_centro = ? GROUP BY 1, 2 ORDER BY n DESC LIMIT 1", [$al['id_centro']]);
@@ -215,7 +222,7 @@ include 'css/layout_inicio.php';
     </div>
 </div>
 
-<!-- Formularios auxiliares: los campos de cada "+ Agregar" y "Quitar" apuntan aquí con form="..." -->
+<!-- truco: los campos de "+ Agregar" y "Quitar" usan form="..." para apuntar a estos formularios (no se pueden anidar forms) -->
 <?php foreach (['f-exp' => 'agregar_exp', 'f-hab' => 'agregar_hab', 'f-idi' => 'agregar_idi', 'f-cert' => 'agregar_cert'] as $fid => $acc): ?>
     <form id="<?php echo $fid; ?>" method="post" action="<?php echo e($volver); ?>"><?php echo csrf_campo(); ?><input type="hidden" name="accion" value="<?php echo $acc; ?>"></form>
 <?php endforeach; ?>
@@ -308,7 +315,7 @@ include 'css/layout_inicio.php';
                     </div>
                     <div class="form-group">
                         <label>Año de egreso</label>
-                        <input type="number" name="anio_egreso" min="1990" max="2040" class="form-control" placeholder="2027" value="<?php echo e((string)$alumno['anio_egreso']); ?>">
+                        <input type="number" name="anio_egreso" min="1950" max="<?php echo (int)date('Y') + 6; ?>" class="form-control" placeholder="2027" value="<?php echo e((string)$alumno['anio_egreso']); ?>">
                     </div>
                 </div>
 
@@ -370,7 +377,7 @@ include 'css/layout_inicio.php';
                                     <span class="badge-status badge-neutral"><?php echo htmlspecialchars($exp['tipo']); ?></span>
                                 </div>
                                 <div class="help-text"><?php echo htmlspecialchars($exp['organizacion'] . ' · ' . $exp['periodo']); ?></div>
-                                <p style="font-size:14px; margin-top:6px;"><?php echo htmlspecialchars($exp['descripcion']); ?></p>
+                                <p style="font-size:14px; margin-top:6px;"><?php echo e($exp['descripcion']); ?></p>
                             </div>
                         </div>
                         <div>
@@ -574,13 +581,11 @@ include 'css/layout_inicio.php';
 </div>
 
 <script>
-// Muestra u oculta los formularios de "+ Agregar"
 function alternar(id) {
   const el = document.getElementById(id);
   el.hidden = !el.hidden;
   if (id === 'nuevo-idi') el.style.display = el.hidden ? 'none' : 'flex';
 }
-// PDF: valida 5 MB antes de subir
 function elegirPdf(input) {
   const a = input.files[0];
   if (!a) return;

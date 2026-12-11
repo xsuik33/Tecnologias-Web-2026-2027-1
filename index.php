@@ -1,8 +1,6 @@
 <?php
-/* VISTA 01 · INICIO (pública) — Daniel. Conectada a la base por Kukulkán Nexus. */
 require_once __DIR__ . '/includes/app.php';
 
-// 1. BÚSQUEDA (formulario superior): modelo de búsqueda pública
 $busquedaRealizada = isset($_GET['buscar']) || isset($_GET['puesto']);
 $puesto      = trim($_GET['puesto'] ?? '');
 $institucion = $_GET['institucion'] ?? 'todas';
@@ -10,7 +8,6 @@ $ubicacion   = trim($_GET['ubicacion'] ?? '');
 
 $instituciones = filas("SELECT id_institucion, siglas, nombre FROM institucion WHERE estatus = 'activa' ORDER BY siglas");
 
-// 2. ESTADÍSTICAS (tarjetas con números)
 $cifras = fila(
     "SELECT (SELECT count(*) FROM alumno_egresado WHERE estatus_validacion = 'aprobado') AS alumnos,
             (SELECT count(*) FROM empresa WHERE estatus_validacion = 'aprobado') AS empresas,
@@ -25,7 +22,6 @@ $estadisticas = [
     ['numero' => number_format($cifras['centros']),  'titulo' => 'Centros educativos', 'subtitulo' => 'de ' . count($instituciones) . ' instituciones'],
 ];
 
-// 3. VACANTES: las 6 más recientes, o los resultados de la búsqueda
 $resultado = buscar_vacantes([
     'texto'          => $puesto,
     'id_institucion' => $institucion !== 'todas' ? (int)$institucion : null,
@@ -47,7 +43,6 @@ foreach ($resultado['filas'] as $v) {
     ];
 }
 
-// Habilidades más pedidas en vacantes activas ("Populares")
 $populares = filas(
     "SELECT h.nombre_habilidad FROM requisito_habilidad rh
        JOIN habilidad h USING (id_habilidad) JOIN vacante v USING (id_vacante)
@@ -67,7 +62,6 @@ $populares = filas(
 </head>
 <body>
 
-    <!-- BARRA DE NAVEGACIÓN -->
     <header class="navbar">
         <div class="container nav-content">
             <div class="nav-left">
@@ -80,8 +74,8 @@ $populares = filas(
                 <nav class="nav-links">
                     <a href="index.php?buscar=1#vacantes">Vacantes</a>
                     <a href="registro_empresa.php">Para empresas</a>
-                    <a href="index.php">Para instituciones</a>
-                    <a href="index.php">Quiénes somos</a>
+                    <a href="index.php#instituciones">Para instituciones</a>
+                    <a href="index.php#quienes-somos">Quiénes somos</a>
                 </nav>
             </div>
             <div class="nav-actions">
@@ -92,7 +86,6 @@ $populares = filas(
     </header>
 
     <main>
-        <!-- SECCIÓN HERO Y BUSCADOR -->
         <section class="hero-section">
             <div class="container hero-grid">
                 <div class="hero-left">
@@ -102,7 +95,6 @@ $populares = filas(
                         nexo. conecta a estudiantes y egresados validados por su escuela con empresas verificadas, y te dice qué tanto encajas con cada vacante antes de postularte.
                     </p>
 
-                    <!-- Barra de búsqueda -->
                     <form action="index.php" method="GET" class="search-box">
                         <div class="search-field">
                             <label for="puesto">Puesto o habilidad</label>
@@ -132,7 +124,6 @@ $populares = filas(
                     </div>
                 </div>
 
-                <!-- Tarjeta derecha: ¿Por qué nexo.? -->
                 <aside class="why-card">
                     <h2>¿Por qué nexo.?</h2>
                     <div class="why-list">
@@ -183,7 +174,6 @@ $populares = filas(
             </div>
         </section>
 
-        <!-- SECCIÓN DE MÉTRICAS (Desde BD) -->
         <section class="stats-section">
             <div class="container stats-grid">
                 <?php foreach ($estadisticas as $stat): ?>
@@ -198,7 +188,6 @@ $populares = filas(
             </div>
         </section>
 
-        <!-- SECCIÓN DE VACANTES RECIENTES (Desde BD) -->
         <section class="jobs-section" id="vacantes">
             <div class="container">
                 <div class="section-header">
@@ -249,8 +238,7 @@ $populares = filas(
             </div>
         </section>
 
-        <!-- SECCIÓN DE PASOS (Banda oscura) -->
-        <section class="steps-section">
+        <section class="steps-section" id="como-funciona">
             <div class="container steps-grid">
                 <div class="step-item">
                     <span class="step-num">01</span>
@@ -270,8 +258,7 @@ $populares = filas(
             </div>
         </section>
 
-        <!-- SECCIÓN PARA EMPRESAS E INSTITUCIONES -->
-        <section class="audience-section">
+        <section class="audience-section" id="instituciones">
             <div class="container audience-grid">
                 <article class="audience-card card-mint">
                     <span class="eyebrow">PARA EMPRESAS</span>
@@ -284,13 +271,12 @@ $populares = filas(
                     <span class="eyebrow">PARA INSTITUCIONES</span>
                     <h2>Sigue la empleabilidad de tus egresados</h2>
                     <p>Configura tus planes y perfiles de egreso, valida a tus alumnos y consulta indicadores por carrera.</p>
-                    <a href="index.php" class="btn-white">Solicitar alta</a>
+                    <a href="mailto:admin@nexo.mx?subject=Alta%20de%20instituci%C3%B3n%20en%20nexo." class="btn-white">Solicitar alta</a>
                 </article>
             </div>
         </section>
 
-        <!-- SECCIÓN QUIÉNES SOMOS -->
-        <section class="about-section">
+        <section class="about-section" id="quienes-somos">
             <div class="container about-grid">
                 <div class="about-left">
                     <span class="eyebrow">QUIÉNES SOMOS</span>
@@ -305,7 +291,6 @@ $populares = filas(
         </section>
     </main>
 
-    <!-- PIE DE PÁGINA -->
     <footer class="footer">
         <div class="container footer-grid">
             <div class="footer-brand">
@@ -316,14 +301,14 @@ $populares = filas(
                 <div class="footer-col">
                     <h4>Plataforma</h4>
                     <a href="index.php?buscar=1#vacantes">Vacantes</a>
-                    <a href="index.php">Empresas</a>
-                    <a href="index.php">Instituciones</a>
+                    <a href="registro_empresa.php">Empresas</a>
+                    <a href="index.php#instituciones">Instituciones</a>
                 </div>
                 <div class="footer-col">
                     <h4>Ayuda</h4>
-                    <a href="index.php">Preguntas frecuentes</a>
-                    <a href="index.php">Aviso de privacidad</a>
-                    <a href="index.php">Contacto</a>
+                    <a href="index.php#como-funciona">Preguntas frecuentes</a>
+                    <a href="aviso_privacidad.php">Aviso de privacidad</a>
+                    <a href="mailto:admin@nexo.mx">Contacto</a>
                 </div>
             </div>
         </div>

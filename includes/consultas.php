@@ -1,31 +1,18 @@
 <?php
-/* ==========================================================================
-   includes/consultas.php — consultas que usan varias vistas.
-   Aquí viven los modelos de búsqueda de vacantes para no repetir SQL.
-   ========================================================================== */
 
-/**
- * Modelo de búsqueda de vacantes. Todos los filtros son opcionales y se
- * combinan con AND. Solo devuelve vacantes publicadas y vigentes.
- *
- *  texto         puesto, descripción o habilidad (sin distinguir acentos)
- *  id_institucion vacantes dirigidas a algún centro de esa institución
- *  ubicacion     ciudad o estado escrito libremente
- *  id_centro     solo vacantes dirigidas a ese centro (bolsa del alumno)
- *  modalidad, tipo_contrato, sueldo_min, id_habilidad, id_perfil
- *  id_egresado   si viene, calcula el % de coincidencia con su CV
- *  orden         recientes | sueldo | match
- */
+/* Búsqueda de vacantes. Todos los filtros son opcionales y se juntan con AND.
+   Solo salen vacantes publicadas y que no han cerrado. Si mandas id_egresado
+   también calcula el % de match con su CV. */
 function buscar_vacantes(array $f, int $limite = 20, int $desde = 0): array
 {
     $donde = ["v.estatus = 'publicada'", '(v.fecha_cierre IS NULL OR v.fecha_cierre >= CURRENT_DATE)'];
     $p = [];
 
     if (($t = trim($f['texto'] ?? '')) !== '') {
-        $donde[] = "(f_unaccent(lower(v.titulo || ' ' || v.descripcion)) LIKE f_unaccent(lower(:texto))
+        $donde[] = "(lower(v.titulo || ' ' || v.descripcion) LIKE lower(:texto)
                      OR EXISTS (SELECT 1 FROM requisito_habilidad rh JOIN habilidad h USING (id_habilidad)
                                  WHERE rh.id_vacante = v.id_vacante
-                                   AND f_unaccent(lower(h.nombre_habilidad)) LIKE f_unaccent(lower(:texto))))";
+                                   AND lower(h.nombre_habilidad) LIKE lower(:texto)))";
         $p['texto'] = '%' . $t . '%';
     }
     if (!empty($f['id_institucion'])) {
@@ -34,7 +21,7 @@ function buscar_vacantes(array $f, int $limite = 20, int $desde = 0): array
         $p['inst'] = (int)$f['id_institucion'];
     }
     if (($u = trim($f['ubicacion'] ?? '')) !== '') {
-        $donde[] = "(f_unaccent(lower(v.ubicacion)) LIKE f_unaccent(lower(:ubic)) OR f_unaccent(lower(es.nombre)) LIKE f_unaccent(lower(:ubic)))";
+        $donde[] = "(lower(v.ubicacion) LIKE lower(:ubic) OR lower(es.nombre) LIKE lower(:ubic))";
         $p['ubic'] = '%' . $u . '%';
     }
     if (!empty($f['id_centro'])) {
@@ -42,11 +29,11 @@ function buscar_vacantes(array $f, int $limite = 20, int $desde = 0): array
         $p['centro'] = (int)$f['id_centro'];
     }
     if (!empty($f['modalidad'])) {
-        $donde[] = 'v.modalidad = ANY (string_to_array(:modalidad, \',\'))';
+        $donde[] = 'FIND_IN_SET(v.modalidad, :modalidad) > 0';
         $p['modalidad'] = implode(',', (array)$f['modalidad']);
     }
     if (!empty($f['tipo_contrato'])) {
-        $donde[] = 'v.tipo_contrato = ANY (string_to_array(:contrato, \',\'))';
+        $donde[] = 'FIND_IN_SET(v.tipo_contrato, :contrato) > 0';
         $p['contrato'] = implode(',', (array)$f['tipo_contrato']);
     }
     if (!empty($f['sueldo_min'])) {
@@ -68,10 +55,10 @@ function buscar_vacantes(array $f, int $limite = 20, int $desde = 0): array
 
     $match = '';
     if (!empty($f['id_egresado'])) {
-        $match = ', fn_porcentaje_match(v.id_vacante, :egr) AS porcentaje';
+        $match = ', ' . sql_match('v.id_vacante', ':egr') . ' AS porcentaje';
         $p['egr'] = (int)$f['id_egresado'];
         if (!empty($f['match_min'])) {
-            $donde[] = 'fn_porcentaje_match(v.id_vacante, :egr) >= ' . (int)$f['match_min'];
+            $donde[] = sql_match('v.id_vacante', ':egr') . ' >= ' . (int)$f['match_min'];
         }
     }
 
@@ -91,10 +78,10 @@ function buscar_vacantes(array $f, int $limite = 20, int $desde = 0): array
     $total = (int)valor("SELECT count(*) $base", $pTotal);
 
     $sql = "SELECT v.*, em.nombre_comercial AS empresa, em.logo_url, em.sector,
-                   (SELECT string_agg(h.nombre_habilidad, '|' ORDER BY rh.es_excluyente DESC, h.nombre_habilidad)
+                   (SELECT GROUP_CONCAT(h.nombre_habilidad ORDER BY rh.es_excluyente DESC, h.nombre_habilidad SEPARATOR '|')
                       FROM requisito_habilidad rh JOIN habilidad h USING (id_habilidad)
                      WHERE rh.id_vacante = v.id_vacante) AS habilidades,
-                   (SELECT string_agg(c.siglas, ' · ' ORDER BY c.siglas)
+                   (SELECT GROUP_CONCAT(c.siglas ORDER BY c.siglas SEPARATOR ' · ')
                       FROM vacante_centro vc JOIN centro_educativo c USING (id_centro)
                      WHERE vc.id_vacante = v.id_vacante) AS centros
                    $match
@@ -109,7 +96,6 @@ function buscar_vacantes(array $f, int $limite = 20, int $desde = 0): array
     return ['total' => $total, 'filas' => $filas];
 }
 
-/** Siglas de la empresa para el cuadro de color de las tarjetas. */
 function siglas_empresa(string $nombre): string
 {
     $palabras = preg_split('/\s+/', trim($nombre));
@@ -120,21 +106,19 @@ function siglas_empresa(string $nombre): string
     return mb_strtoupper($s);
 }
 
-/** Color estable por empresa (paleta del proyecto). */
 function color_empresa(int $id): string
 {
     $paleta = ['#1B2B48', '#2A9D9F', '#3B5B8C', '#1F7A6B', '#6B4E9B', '#B5643C', '#2F6F8F', '#8A6100'];
     return $paleta[$id % count($paleta)];
 }
 
-/** Requisitos de una vacante frente al CV del alumno (vista 13). */
 function requisitos_frente_cv(int $id_vacante, ?int $id_curriculum): array
 {
     $hab = filas(
         "SELECT h.nombre_habilidad AS nombre, rh.nivel_requerido AS pedido, rh.es_excluyente,
                 ch.nivel_dominio AS tiene, 'habilidad' AS tipo,
-                array_position(ARRAY['basico','intermedio','avanzado','experto']::text[], rh.nivel_requerido) AS np,
-                array_position(ARRAY['basico','intermedio','avanzado','experto']::text[], ch.nivel_dominio) AS nt
+                NULLIF(FIELD(rh.nivel_requerido, 'basico','intermedio','avanzado','experto'), 0) AS np,
+                NULLIF(FIELD(ch.nivel_dominio, 'basico','intermedio','avanzado','experto'), 0) AS nt
            FROM requisito_habilidad rh JOIN habilidad h USING (id_habilidad)
            LEFT JOIN curriculum_habilidad ch ON ch.id_habilidad = rh.id_habilidad AND ch.id_curriculum = :cv
           WHERE rh.id_vacante = :v
@@ -143,8 +127,8 @@ function requisitos_frente_cv(int $id_vacante, ?int $id_curriculum): array
     );
     $idi = filas(
         "SELECT i.nombre, ri.nivel_minimo AS pedido, ri.es_excluyente, ci.nivel_mcer AS tiene, 'idioma' AS tipo,
-                array_position(ARRAY['A1','A2','B1','B2','C1','C2','nativo']::text[], ri.nivel_minimo) AS np,
-                array_position(ARRAY['A1','A2','B1','B2','C1','C2','nativo']::text[], ci.nivel_mcer) AS nt
+                NULLIF(FIELD(ri.nivel_minimo, 'A1','A2','B1','B2','C1','C2','nativo'), 0) AS np,
+                NULLIF(FIELD(ci.nivel_mcer, 'A1','A2','B1','B2','C1','C2','nativo'), 0) AS nt
            FROM requisito_idioma ri JOIN idioma i USING (id_idioma)
            LEFT JOIN curriculum_idioma ci ON ci.id_idioma = ri.id_idioma AND ci.id_curriculum = :cv
           WHERE ri.id_vacante = :v",
@@ -155,4 +139,30 @@ function requisitos_frente_cv(int $id_vacante, ?int $id_curriculum): array
         $r['cumple'] = $r['nt'] === null ? 'no' : ($r['nt'] >= $r['np'] ? 'si' : ($r['np'] - $r['nt'] == 1 ? 'parcial' : 'no'));
     }
     return $todos;
+}
+
+/* % de match vacante-alumno, pero como SQL.
+   Antes era una función de PostgreSQL; el MySQL de la escuela no deja crear
+   funciones, así que la armamos aquí. Cada requisito vale 1 si lo cumple,
+   0.5 si le falta un nivel y 0 si no; los excluyentes valen doble.
+   Si la vacante no pide nada, da 100. */
+function sql_match(string|int $v, string|int $e): string
+{
+    $v = is_int($v) ? (string)$v : $v;
+    $e = is_int($e) ? (string)$e : $e;
+    $nh = "'basico','intermedio','avanzado','experto'";
+    $ni = "'A1','A2','B1','B2','C1','C2','nativo'";
+    $cv = "(SELECT cvm.id_curriculum FROM curriculum cvm WHERE cvm.id_egresado = $e)";
+    $p  = fn($nulo, $tiene, $pedido) => "CASE WHEN $nulo IS NULL THEN 0 WHEN $tiene >= $pedido THEN 1 WHEN $pedido - $tiene = 1 THEN 0.5 ELSE 0 END";
+    return "COALESCE(ROUND(100 * (
+        COALESCE((SELECT SUM((1 + rhm.es_excluyente) * " . $p("chm.nivel_dominio", "FIELD(chm.nivel_dominio, $nh)", "FIELD(rhm.nivel_requerido, $nh)") . ")
+                    FROM requisito_habilidad rhm
+                    LEFT JOIN curriculum_habilidad chm ON chm.id_habilidad = rhm.id_habilidad AND chm.id_curriculum = $cv
+                   WHERE rhm.id_vacante = $v), 0)
+      + COALESCE((SELECT SUM((1 + rim.es_excluyente) * " . $p("cim.nivel_mcer", "FIELD(cim.nivel_mcer, $ni)", "FIELD(rim.nivel_minimo, $ni)") . ")
+                    FROM requisito_idioma rim
+                    LEFT JOIN curriculum_idioma cim ON cim.id_idioma = rim.id_idioma AND cim.id_curriculum = $cv
+                   WHERE rim.id_vacante = $v), 0)
+      ) / NULLIF(COALESCE((SELECT SUM(1 + es_excluyente) FROM requisito_habilidad WHERE id_vacante = $v), 0)
+               + COALESCE((SELECT SUM(1 + es_excluyente) FROM requisito_idioma    WHERE id_vacante = $v), 0), 0)), 100)";
 }

@@ -1,6 +1,4 @@
 <?php
-// Vista 06 · Planes de estudio (administrador de centro).
-// Estructura visual de vistas1.zip; lista, alta y edición conectadas a la base — Saúl.
 require_once __DIR__ . '/includes/app.php';
 requerir_rol('admin_centro');
 $ad = admin_actual();
@@ -16,7 +14,7 @@ $nuevo = isset($_GET['nuevo']);
 if (es_post()) {
     csrf_verificar();
     $id_plan = (int)($_POST['id_plan'] ?? 0);
-    $carrera = trim($_POST['carrera'] ?? '');
+    $carrera = limpiar($_POST['carrera'] ?? '');
     $anio = (int)($_POST['anio_vigencia'] ?? 0);
     $nivel = $_POST['nivel'] ?? '';
     $est = ($_POST['estatus_plan'] ?? $_POST['estatus_actual'] ?? 'vigente') === 'liquidacion' ? 'liquidacion' : 'vigente';
@@ -49,7 +47,7 @@ $planes = filas("SELECT p.id_plan, p.carrera, p.anio_vigencia AS anio_plan, p.ni
                    FROM plan_estudios p
                   WHERE p.id_centro = :c
                     AND (:e = 'todos' OR (:e = 'vigentes' AND p.estatus = 'vigente') OR (:e = 'liquidacion' AND p.estatus = 'liquidacion'))
-                    AND (:b = '' OR f_unaccent(lower(p.carrera)) LIKE f_unaccent(lower('%' || :b || '%')))
+                    AND (:b = '' OR lower(p.carrera) LIKE lower('%' || :b || '%'))
                   ORDER BY p.carrera, p.anio_vigencia DESC", ['c' => $idC, 'e' => $estado_filtro, 'b' => $buscar]);
 foreach ($planes as &$pl) { $pl['nivel'] = $NIVELES[$pl['nivel_educativo']]; $pl['estatus'] = etiqueta($pl['estatus']); }
 unset($pl);

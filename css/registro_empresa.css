@@ -252,7 +252,9 @@ a {
 .form-group input[type="text"],
 .form-group input[type="email"],
 .form-group input[type="password"],
-.form-group input[type="file"] {
+.form-group input[type="tel"],
+.form-group input[type="file"],
+.form-group select {
     width: 100%;
     padding: 10px 12px;
     font-family: inherit;
@@ -269,7 +271,8 @@ a {
     color: #9aa5b4;
 }
 
-.form-group input:focus {
+.form-group input:focus,
+.form-group select:focus {
     border-color: var(--marino);
     box-shadow: 0 0 0 2px rgba(27, 43, 72, 0.12);
 }

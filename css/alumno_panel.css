@@ -669,8 +669,11 @@ a {
 }
 
 @media (max-width: 680px) {
-    .topbar-search {
-        display: none;
+    html, body { overflow-x: hidden; }
+    .topbar-search,
+    .breadcrumb,
+    .user-meta {
+        display: none;   /* en celular el encabezado no cabía */
     }
     .kpi-grid {
         grid-template-columns: 1fr;

@@ -1,5 +1,4 @@
 <?php
-// Vista 17 · Revisión de postulantes — Saúl. Conectada a la base.
 require_once __DIR__ . '/includes/app.php';
 requerir_rol('empresa');
 $em = empresa_actual();
@@ -10,8 +9,8 @@ if ($filtro === 'postulado') $filtro = 'nuevo';
 $busca  = trim($_GET['q'] ?? '');
 $sel    = (int)($_GET['c'] ?? 0);
 
-$misVacantes = filas("SELECT v.id_vacante, v.titulo, count(p.*) AS total FROM vacante v LEFT JOIN postulacion p USING (id_vacante)
-                       WHERE v.id_empresa = ? AND v.estatus <> 'borrador' GROUP BY v.id_vacante ORDER BY count(p.*) DESC, v.titulo", [$idEm]);
+$misVacantes = filas("SELECT v.id_vacante, v.titulo, count(p.id_postulacion) AS total FROM vacante v LEFT JOIN postulacion p USING (id_vacante)
+                       WHERE v.id_empresa = ? AND v.estatus <> 'borrador' GROUP BY v.id_vacante, v.titulo ORDER BY count(p.id_postulacion) DESC, v.titulo", [$idEm]);
 $idV = (int)($_GET['vacante'] ?? $_GET['id'] ?? ($misVacantes[0]['id_vacante'] ?? 0));
 $vac = fila('SELECT id_vacante, titulo FROM vacante WHERE id_vacante = ? AND id_empresa = ?', [$idV, $idEm]);
 
@@ -22,10 +21,10 @@ $estados = [
     'seleccionado'    => ['badge-green', 'Seleccionado'],
     'no_seleccionado' => ['badge-neutral', 'No seleccionado'],
 ];
-$aBD = fn($e) => $e === 'nuevo' ? 'postulado' : $e;      // en la base el estado "nuevo" se llama postulado
+$aBD = fn($e) => $e === 'nuevo' ? 'postulado' : $e;      // ojo: en la base "nuevo" se guarda como postulado
 $deBD = fn($e) => $e === 'postulado' ? 'nuevo' : $e;
 
-// Guardar el estado del proceso y notificar al candidato
+// cambia el estado del candidato y le avisa
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $vac) {
     csrf_verificar();
     $idP = (int)($_POST['id_postulacion'] ?? 0);
@@ -35,16 +34,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $vac) {
     if ($post && isset($estados[$nuevo])) {
         $err = null;
         if ($nuevo === 'entrevista') {
-            $fecha = $_POST['fecha'] ?? '';
-            $lugar = trim($_POST['lugar'] ?? '');
-            if (!$fecha || strtotime($fecha) < time() || $lugar === '') $err = 'Para agendar la entrevista indica una fecha futura y el lugar o enlace.';
+            $fecha = limpiar($_POST['fecha'] ?? '');
+            $lugar = limpiar($_POST['lugar'] ?? '');
+            $f = DateTime::createFromFormat('!Y-m-d\TH:i', $fecha) ?: DateTime::createFromFormat('!Y-m-d\TH:i:s', $fecha);
+            if (!$f || $f < new DateTime() || $f > new DateTime('+1 year') || $lugar === '')
+                $err = 'Para agendar la entrevista indica una fecha futura (máximo dentro de un año) y el lugar o enlace.';
+            elseif (mb_strlen($lugar) > 500) $err = 'El lugar o enlace admite hasta 500 caracteres.';
+            else $_POST['fecha'] = $f->format('Y-m-d H:i:s');
         }
         if ($err) {
             flash('error', $err);
         } else {
             $pdo = db();
             $pdo->beginTransaction();
-            $retro = mb_substr(trim($_POST['retro'] ?? ''), 0, 2000) ?: null;
+            $retro = mb_substr(limpiar($_POST['retro'] ?? ''), 0, 2000) ?: null;
             consulta('UPDATE postulacion SET estatus = ?, retroalimentacion = ? WHERE id_postulacion = ?', [$aBD($nuevo), $retro, $idP]);
             if ($aBD($nuevo) !== $post['estatus']) {
                 consulta('INSERT INTO postulacion_historial (id_postulacion, estatus, cambiado_por, comentario) VALUES (?, ?, ?, ?)',
@@ -54,7 +57,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $vac) {
             if ($nuevo === 'entrevista') {
                 consulta("UPDATE entrevista SET estatus = 'cancelada' WHERE id_postulacion = ? AND estatus = 'agendada'", [$idP]);
                 consulta('INSERT INTO entrevista (id_postulacion, fecha_hora, modalidad, lugar_enlace) VALUES (?, ?, ?, ?)',
-                    [$idP, $_POST['fecha'], ($_POST['modalidad'] ?? '') === 'presencial' ? 'presencial' : 'en_linea', mb_substr(trim($_POST['lugar']), 0, 500)]);
+                    [$idP, $_POST['fecha'], ($_POST['modalidad'] ?? '') === 'presencial' ? 'presencial' : 'en_linea', $lugar]);
             }
             $msg = match ($nuevo) {
                 'entrevista'      => "{$em['nombre_comercial']} te invitó a una entrevista para {$vac['titulo']} el " . fecha_hora($_POST['fecha']) . '.',
@@ -105,7 +108,6 @@ $lista = array_filter($candidatos, function ($c) use ($filtro, $busca) {
 $sel = isset($candidatos[$sel]) ? $sel : (array_key_first($lista) ?? 0);
 $c = $candidatos[$sel] ?? null;
 
-// Requisitos del candidato seleccionado frente a la vacante
 $detalle = [];
 $entrevista = null;
 if ($c) {
@@ -223,7 +225,6 @@ include 'css/layout_empresa_inicio.php';
 </div>
 
 <script>
-// Mostrar los datos de la entrevista solo cuando se elige ese estado
 document.getElementById('sel-estado') && document.getElementById('sel-estado').addEventListener('change', function () {
     document.getElementById('bloque-entrevista').style.display = this.value === 'entrevista' ? '' : 'none';
 });

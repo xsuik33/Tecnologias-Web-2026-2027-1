@@ -1,9 +1,4 @@
 <?php
-/* CV visto por la empresa (nuevo). Lo usan "Vista previa" (vista 11) y
-   "Ver CV" (vista 17). Permisos:
-   - el propio alumno;
-   - una empresa a cuya vacante se postuló el alumno;
-   - el administrador del centro del alumno o el administrador global. */
 require_once __DIR__ . '/includes/app.php';
 require_once __DIR__ . '/includes/archivos.php';
 $u = requerir_rol();
@@ -33,7 +28,7 @@ if (!$permitido) {
     exit('No tienes permiso para ver este currículum.');
 }
 
-// La empresa marca el CV como visto la primera vez que lo abre.
+// la primera vez que la empresa abre el CV se marca como visto
 if ($u['rol'] === 'empresa' && isset($_GET['p'])) {
     $post = fila("SELECT p.id_postulacion, p.estatus FROM postulacion p JOIN vacante v USING (id_vacante) JOIN empresa em USING (id_empresa)
                    WHERE p.id_postulacion = ? AND p.id_egresado = ? AND em.id_usuario = ?", [(int)$_GET['p'], $id, $u['id_usuario']]);
@@ -51,7 +46,7 @@ if (isset($_GET['pdf'])) {
 
 $exp  = filas('SELECT * FROM experiencia_laboral WHERE id_curriculum = ? ORDER BY actualmente_activo DESC, fecha_inicio DESC', [$a['id_curriculum']]);
 $hab  = filas('SELECT h.nombre_habilidad, ch.nivel_dominio, ch.anios_experiencia FROM curriculum_habilidad ch JOIN habilidad h USING (id_habilidad)
-                WHERE ch.id_curriculum = ? ORDER BY array_position(ARRAY[\'experto\',\'avanzado\',\'intermedio\',\'basico\']::text[], ch.nivel_dominio), 1', [$a['id_curriculum']]);
+                WHERE ch.id_curriculum = ? ORDER BY NULLIF(FIELD(ch.nivel_dominio, \'experto\',\'avanzado\',\'intermedio\',\'basico\'), 0), 1', [$a['id_curriculum']]);
 $idi  = filas('SELECT i.nombre, ci.nivel_mcer, ci.certificacion_oficial FROM curriculum_idioma ci JOIN idioma i USING (id_idioma) WHERE ci.id_curriculum = ?', [$a['id_curriculum']]);
 $cert = filas('SELECT * FROM curriculum_certificacion WHERE id_curriculum = ? ORDER BY fecha_obtencion DESC', [$a['id_curriculum']]);
 $nombre = trim($a['nombre'] . ' ' . $a['apellido_paterno'] . ' ' . $a['apellido_materno']);

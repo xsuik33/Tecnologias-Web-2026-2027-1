@@ -1,8 +1,6 @@
 <?php
-/* VISTA 02 · INICIAR SESIÓN — Daniel. Conectada a la base por Kukulkán Nexus. */
 require_once __DIR__ . '/includes/app.php';
 
-// Si ya hay sesión, se manda directo a su espacio.
 if (usuario()) {
     redirigir(inicio_por_rol(usuario()['rol']));
 }
@@ -17,7 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['entrar'])) {
     $password = $_POST['password'] ?? '';
     $mantenerSesion = isset($_POST['recordar']);
 
-    // Valida correo, contraseña y estado de la cuenta.
+    // checa correo, contraseña y que la cuenta esté activa
     $u = fila('SELECT id_usuario, correo, password_hash, rol, estatus_cuenta FROM usuario WHERE lower(correo) = ?', [$correo]);
 
     if (!$u || !password_verify($password, $u['password_hash'])) {
@@ -52,7 +50,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['entrar'])) {
 <body>
 
     <div class="auth-layout">
-        <!-- PANEL IZQUIERDO INFORMATIVO -->
         <aside class="auth-sidebar">
             <div class="sidebar-top">
                 <a href="iniciar_sesion.php" class="brand">
@@ -96,7 +93,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['entrar'])) {
             </footer>
         </aside>
 
-        <!-- PANEL DERECHO CON FORMULARIO -->
         <main class="auth-main">
             <section class="login-card">
                 <span class="eyebrow">INICIAR SESIÓN</span>

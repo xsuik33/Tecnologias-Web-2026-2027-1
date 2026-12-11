@@ -1,6 +1,4 @@
 <?php
-/* Layout del alumno (Andrés). Cada vista define $titulo_pagina, $breadcrumb_actual
-   y $menu_activo y luego incluye este archivo. Los datos salen de la base. */
 require_once __DIR__ . '/../includes/app.php';
 requerir_rol('alumno_egresado');
 
@@ -29,25 +27,20 @@ $alumno_header = [
 
 <header class="topbar">
     <div class="topbar-left">
-        <a href="alumno_panel.php" class="logo-nexo">
-             nexo
-        </a>
+        <a href="alumno_panel.php" class="logo-nexo"><img src="imagenes/logo.png" alt="" style="height:32px; width:32px; border-radius:6px; background:#fff; padding:2px;"> <span>nexo<span class="dot">.</span></span></a>
         <div class="breadcrumb">
             <?php echo $breadcrumb_actual ?? ''; ?>
         </div>
     </div>
 
     <div class="topbar-right">
-        <!-- a la vista 12 Búsqueda de Bolsa de vacantes -->
         <form action="alumno_vacantes.php" method="get">
             <input type="text" name="q" class="global-search" placeholder="Buscar vacantes, personas o empresas" value="<?php echo e($_GET['q'] ?? ''); ?>">
         </form>
 
-        <!-- a la vista 19 de Notificaciones -->
         <a href="notificaciones.php" class="notif-btn" title="Notificaciones">
             🔔 <span class="notif-badge"><?php echo (int)$alumno_header['total_notifs']; ?></span>
         </a>
-        <!-- modificar con la base de datos -->
         <div class="user-pill">
             <div class="avatar-circle"><?php echo htmlspecialchars($alumno_header['iniciales'] ?: 'AL'); ?></div>
             <div class="user-meta">
@@ -72,26 +65,21 @@ $alumno_header = [
             <div class="nav-section-title">MI ESPACIO</div>
             <ul class="nav-menu">
                 <li>
-                    <!-- a la vista 10 de Panel del alumno -->
                     <a href="alumno_panel.php" class="<?php echo (($menu_activo ?? '') === 'inicio') ? 'active' : ''; ?>"> Inicio</a>
                 </li>
                 <li>
-                    <!-- a la vista 11 de Mi currículum -->
                     <a href="alumno_cv.php" class="<?php echo (($menu_activo ?? '') === 'cv') ? 'active' : ''; ?>"> Mi currículum</a>
                 </li>
                 <li>
-                    <!-- a la vista 12 de Bolsa de vacantes -->
                     <a href="alumno_vacantes.php" class="<?php echo (($menu_activo ?? '') === 'vacantes') ? 'active' : ''; ?>"> Bolsa de vacantes</a>
                 </li>
                 <li>
-                    <!-- a la vista 14 de Mis postulaciones -->
                     <a href="alumno_postulaciones.php" class="<?php echo (($menu_activo ?? '') === 'postulaciones') ? 'active' : ''; ?>">
                         <span> Mis postulaciones</span>
                         <span class="nav-count"><?php echo (int)$alumno_header['total_postuladas']; ?></span>
                     </a>
                 </li>
                 <li>
-                    <!-- a la vista 15 de Vacantes guardadas -->
                     <a href="alumno_guardadas.php" class="<?php echo (($menu_activo ?? '') === 'guardadas') ? 'active' : ''; ?>">
                         <span> Guardadas</span>
                         <span class="nav-count"><?php echo (int)$alumno_header['total_guardadas']; ?></span>
@@ -102,9 +90,7 @@ $alumno_header = [
 
         <div class="sidebar-bottom">
             <ul class="nav-menu">
-                <!-- a la vista 20 de Mi cuenta/Configuración -->
                 <li><a href="cuenta.php" class="<?php echo (($menu_activo ?? '') === 'cuenta') ? 'active' : ''; ?>">⚙ Mi cuenta</a></li>
-                <!-- a la vista 2 de Cerrar sesión/Login -->
                 <li><a href="logout.php">↪ Cerrar sesión</a></li>
             </ul>
         </div>

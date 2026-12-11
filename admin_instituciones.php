@@ -1,6 +1,4 @@
 <?php
-// Vista 04 · Instituciones y centros (administrador global).
-// Estructura visual de vistas1.zip; datos y formularios conectados a la base — Saúl.
 require_once __DIR__ . '/includes/app.php';
 requerir_rol('admin_global');
 
@@ -13,8 +11,10 @@ if (es_post()) {
     csrf_verificar();
     $acc = $_POST['accion'] ?? '';
     if ($acc === 'institucion') {
-        $nom = trim($_POST['nombre'] ?? ''); $sig = mb_strtoupper(trim($_POST['siglas'] ?? ''));
+        $nom = limpiar($_POST['nombre'] ?? ''); $sig = mb_strtoupper(limpiar($_POST['siglas'] ?? ''));
         if ($nom === '' || $sig === '') flash('error', 'Escribe el nombre y las siglas de la institución.');
+        elseif (mb_strlen($nom) > 150) flash('error', 'El nombre admite hasta 150 caracteres.');
+        elseif (!preg_match('/^[\p{Lu}0-9][\p{Lu}0-9 .&-]{0,19}$/u', $sig)) flash('error', 'Las siglas llevan de 1 a 20 letras o números (ej. IPN, UAM-A).');
         elseif (valor('SELECT 1 FROM institucion WHERE upper(siglas) = ?', [$sig])) flash('error', "Ya existe una institución con las siglas $sig.");
         else {
             $id = (int)valor('INSERT INTO institucion (nombre, siglas) VALUES (?, ?) RETURNING id_institucion', [$nom, $sig]);
@@ -26,8 +26,12 @@ if (es_post()) {
         consulta("UPDATE institucion SET estatus = CASE estatus WHEN 'activa' THEN 'inactiva' ELSE 'activa' END WHERE id_institucion = ?", [(int)$_POST['id']]);
         flash('ok', 'Estatus de la institución actualizado.');
     } elseif ($acc === 'centro') {
-        $d = array_map(fn($x) => trim((string)$x), $_POST);
+        $d = array_map('limpiar', $_POST) + ['id_institucion' => '', 'nombre_centro' => '', 'siglas' => '', 'ciudad' => '', 'cp' => '',
+                                              'id_estado' => '', 'dominio_correo' => '', 'correo_responsable' => ''];
         $err = [];
+        if (mb_strlen($d['nombre_centro']) > 150 || mb_strlen($d['ciudad']) > 80) $err[] = 'El nombre del centro admite hasta 150 caracteres y la ciudad hasta 80.';
+        if ($d['siglas'] !== '' && !preg_match('/^[\p{L}0-9][\p{L}0-9 .&-]{0,19}$/u', $d['siglas'])) $err[] = 'Las siglas del centro llevan de 1 a 20 letras o números (ej. ESCOM).';
+        if (mb_strlen($d['dominio_correo']) > 80 || mb_strlen($d['correo_responsable']) > 120) $err[] = 'El dominio admite hasta 80 caracteres y el correo hasta 120.';
         if (!valor('SELECT 1 FROM institucion WHERE id_institucion = ?', [(int)$d['id_institucion']])) $err[] = 'Elige la institución.';
         if ($d['nombre_centro'] === '' || $d['siglas'] === '' || $d['ciudad'] === '') $err[] = 'Llena nombre, siglas y ciudad.';
         if (!preg_match('/^\d{5}$/', $d['cp'])) $err[] = 'El C.P. son 5 dígitos.';
@@ -47,10 +51,10 @@ if (es_post()) {
                                VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id_centro',
                 [(int)$d['id_institucion'], $d['nombre_centro'], mb_strtoupper($d['siglas']), $d['ciudad'], (int)$d['id_estado'], $d['cp'], $dom ?: null]);
             if ($correo !== '') {
-                // Invitación: se crea la cuenta con una contraseña aleatoria y un token para que defina la suya.
+                // se le crea la cuenta con contraseña random y un token para que ponga la suya
                 $token = bin2hex(random_bytes(32));
                 $idU = (int)valor("INSERT INTO usuario (correo, password_hash, rol, token_recuperacion, token_expira)
-                                   VALUES (?, ?, 'admin_centro', ?, now() + interval '7 days') RETURNING id_usuario",
+                                   VALUES (?, ?, 'admin_centro', ?, now() + INTERVAL 7 DAY) RETURNING id_usuario",
                     [$correo, password_hash(bin2hex(random_bytes(16)), PASSWORD_DEFAULT), hash('sha256', $token)]);
                 consulta("INSERT INTO administrador (id_usuario, id_centro, nombre, apellido_paterno, cargo_departamento) VALUES (?, ?, 'Por', 'completar', 'Administración del centro')", [$idU, $idC]);
                 $enlace_invitacion = 'recuperar_password.php?token=' . $token;
@@ -64,7 +68,6 @@ if (es_post()) {
     redirigir('admin_instituciones.php?estatus=' . $estatus_filtro . ($id_inst_sel ? "&inst=$id_inst_sel" : ''));
 }
 
-// Exportar a CSV
 if (isset($_GET['exportar'])) {
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="instituciones.csv"');
@@ -72,7 +75,7 @@ if (isset($_GET['exportar'])) {
     fwrite($f, "\xEF\xBB\xBF");
     fputcsv($f, ['Institución', 'Centro', 'Ciudad', 'Dominio', 'Administrador', 'Alumnos', 'Estatus']);
     foreach (filas("SELECT i.siglas, c.siglas AS centro, c.ciudad, c.dominio_correo,
-                           (SELECT string_agg(ad.nombre || ' ' || ad.apellido_paterno, ', ') FROM administrador ad WHERE ad.id_centro = c.id_centro) AS admin,
+                           (SELECT GROUP_CONCAT(ad.nombre || ' ' || ad.apellido_paterno SEPARATOR ', ') FROM administrador ad WHERE ad.id_centro = c.id_centro) AS admin,
                            (SELECT count(*) FROM alumno_egresado a JOIN plan_estudios p USING (id_plan) WHERE p.id_centro = c.id_centro) AS alumnos, c.estatus
                       FROM institucion i LEFT JOIN centro_educativo c USING (id_institucion) ORDER BY 1, 2") as $r) fputcsv($f, $r);
     exit;
@@ -84,15 +87,15 @@ $resumen_global = [
     'total_centros'       => (int)valor('SELECT count(*) FROM centro_educativo'),
     'centros_sin_admin'   => (int)valor('SELECT count(*) FROM centro_educativo c WHERE NOT EXISTS (SELECT 1 FROM administrador a WHERE a.id_centro = c.id_centro)'),
     'total_admins'        => (int)valor("SELECT count(*) FROM usuario WHERE rol = 'admin_centro'"),
-    'admins_nuevos_mes'   => (int)valor("SELECT count(*) FROM usuario WHERE rol = 'admin_centro' AND fecha_registro >= date_trunc('month', now())"),
-    'empleabilidad_pct'   => (int)valor("SELECT COALESCE(round(100.0 * count(*) FILTER (WHERE EXISTS (SELECT 1 FROM postulacion p WHERE p.id_egresado = a.id_egresado AND p.estatus = 'seleccionado')) / NULLIF(count(*), 0)), 0)
+    'admins_nuevos_mes'   => (int)valor("SELECT count(*) FROM usuario WHERE rol = 'admin_centro' AND fecha_registro >= DATE_FORMAT(NOW(), '%Y-%m-01')"),
+    'empleabilidad_pct'   => (int)valor("SELECT COALESCE(round(100.0 * COALESCE(SUM(CASE WHEN EXISTS (SELECT 1 FROM postulacion p WHERE p.id_egresado = a.id_egresado AND p.estatus = 'seleccionado') THEN 1 ELSE 0 END), 0) / NULLIF(count(*), 0)), 0)
                                          FROM alumno_egresado a JOIN curriculum cv USING (id_egresado) WHERE cv.estatus_academico = 'egresado'"),
 ];
 
 $instituciones = [];
 foreach (filas("SELECT i.id_institucion, i.nombre AS inst, i.siglas AS sig, i.logo_url, i.estatus AS est_inst,
                        c.id_centro, c.nombre, c.siglas, c.ciudad, c.dominio_correo, c.estatus,
-                       (SELECT string_agg(ad.nombre || ' ' || ad.apellido_paterno, ', ') FROM administrador ad WHERE ad.id_centro = c.id_centro) AS admin,
+                       (SELECT GROUP_CONCAT(ad.nombre || ' ' || ad.apellido_paterno SEPARATOR ', ') FROM administrador ad WHERE ad.id_centro = c.id_centro) AS admin,
                        (SELECT count(*) FROM alumno_egresado a JOIN plan_estudios p USING (id_plan) WHERE p.id_centro = c.id_centro) AS alumnos
                   FROM institucion i LEFT JOIN centro_educativo c USING (id_institucion)
                  WHERE i.estatus = ? ORDER BY i.siglas, c.siglas", [$estatus_filtro === 'activas' ? 'activa' : 'inactiva']) as $r) {
@@ -197,6 +200,7 @@ include 'css/layout_admin_inicio.php';
                         <div class="company-monogram sm">
                           <?php if ($logo_row !== ''): ?>
                             <img src="<?= htmlspecialchars($logo_row) ?>" alt="Logo" style="width: 100%; height: 100%; object-fit: cover; border-radius: 6px; display: block;">
+                          <?php else: ?><?= e(mb_strtoupper(mb_substr(strtok((string)($inst['nombre'] ?? ''), ' ·'), 0, 2))) ?>
                           <?php endif; ?>
                         </div>
                         <div>

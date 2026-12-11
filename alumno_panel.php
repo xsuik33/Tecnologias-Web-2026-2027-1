@@ -1,5 +1,4 @@
 <?php
-/* VISTA 10 · PANEL DEL ALUMNO — Daniel. Conectada a la base por Kukulkán Nexus. */
 require_once __DIR__ . '/includes/app.php';
 requerir_rol('alumno_egresado');
 
@@ -16,10 +15,9 @@ $alumno = [
 ];
 $idE = (int)$a['id_egresado'];
 
-// Indicadores
-$k = fila("SELECT count(*) FILTER (WHERE estatus NOT IN ('seleccionado','no_seleccionado')) AS activas,
-                  count(*) FILTER (WHERE estatus = 'cv_visto') AS vistos,
-                  count(*) FILTER (WHERE estatus = 'entrevista') AS entrevistas,
+$k = fila("SELECT COALESCE(SUM(CASE WHEN estatus NOT IN ('seleccionado','no_seleccionado') THEN 1 ELSE 0 END), 0) AS activas,
+                  COALESCE(SUM(CASE WHEN estatus = 'cv_visto' THEN 1 ELSE 0 END), 0) AS vistos,
+                  COALESCE(SUM(CASE WHEN estatus = 'entrevista' THEN 1 ELSE 0 END), 0) AS entrevistas,
                   count(*) AS total
              FROM postulacion WHERE id_egresado = ?", [$idE]);
 $guardadas = (int)valor('SELECT count(*) FROM vacante_guardada WHERE id_egresado = ?', [$idE]);
@@ -32,7 +30,6 @@ $altas = count(array_filter($recomendadas['filas'], fn($v) => $v['porcentaje'] >
 $disponibles = $validado ? buscar_vacantes(['id_centro' => $a['id_centro']], 1)['total'] : 0;
 $idsGuardadas = array_column(filas('SELECT id_vacante FROM vacante_guardada WHERE id_egresado = ?', [$idE]), 'id_vacante');
 
-// Estado de cada sección del CV
 $cv = fila('SELECT (SELECT count(*) FROM experiencia_laboral WHERE id_curriculum = c.id_curriculum) AS exp,
                    (SELECT count(*) FROM curriculum_habilidad WHERE id_curriculum = c.id_curriculum) AS hab,
                    (SELECT count(*) FROM curriculum_idioma WHERE id_curriculum = c.id_curriculum) AS idi,
@@ -83,7 +80,6 @@ $frase = !$validado
 </head>
 <body>
 
-    <!-- BARRA SUPERIOR -->
     <header class="topbar">
         <div class="topbar-left">
             <a href="alumno_panel.php" class="brand">
@@ -125,9 +121,7 @@ $frase = !$validado
         </div>
     </header>
 
-    <!-- CONTENEDOR PRINCIPAL (SIDEBAR + DASHBOARD) -->
     <div class="dashboard-layout">
-        <!-- BARRA LATERAL -->
         <aside class="sidebar">
             <div class="sidebar-top">
                 <div class="school-box">
@@ -166,9 +160,7 @@ $frase = !$validado
             </div>
         </aside>
 
-        <!-- CONTENIDO CENTRAL -->
         <main class="dashboard-main">
-            <!-- Bienvenida -->
             <?php mostrar_flash(); ?>
             <div class="welcome-header">
                 <div>
@@ -179,7 +171,6 @@ $frase = !$validado
                 <a href="alumno_vacantes.php" class="btn-primary">Explorar vacantes &rarr;</a>
             </div>
 
-            <!-- Tarjetas KPI (Indicadores) -->
             <section class="kpi-grid">
                 <?php foreach ($kpis as $kp): ?>
                 <article class="kpi-card">
@@ -192,7 +183,6 @@ $frase = !$validado
                 <?php endforeach; ?>
             </section>
 
-            <!-- Banner Próxima Entrevista -->
             <?php if ($entrevista): ?>
             <section class="interview-banner">
                 <div>
@@ -204,9 +194,7 @@ $frase = !$validado
             </section>
             <?php endif; ?>
 
-            <!-- Cuadrícula Inferior -->
             <div class="bottom-grid">
-                <!-- Columna Izquierda: Recomendadas para ti -->
                 <section class="panel-card">
                     <div class="card-header">
                         <h2>Recomendadas para ti</h2>
@@ -251,7 +239,6 @@ $frase = !$validado
                     </div>
                 </section>
 
-                <!-- Columna Derecha: CV y Movimientos -->
                 <div class="right-column">
                     <section class="panel-card">
                         <h2>Completa tu currículum</h2>

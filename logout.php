@@ -1,5 +1,4 @@
 <?php
-/* Cerrar sesión (enlace "Cerrar sesión" de todos los menús). */
 require_once __DIR__ . '/includes/app.php';
 $_SESSION = [];
 if (ini_get('session.use_cookies')) {

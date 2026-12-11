@@ -1,31 +1,31 @@
 <?php
-/* VISTA 03 · REGISTRO DE ALUMNO — Daniel. Conectada a la base por Kukulkán Nexus. */
 require_once __DIR__ . '/includes/app.php';
 
-// Catálogo para los selects dependientes: institución → centro → plan
 $instituciones = filas("SELECT id_institucion, nombre FROM institucion WHERE estatus = 'activa' ORDER BY nombre");
 $centros = filas("SELECT id_centro, id_institucion, nombre, dominio_correo FROM centro_educativo WHERE estatus = 'activo' ORDER BY nombre");
 $planes  = filas("SELECT id_plan, id_centro, carrera || ' · plan ' || anio_vigencia AS nombre
                     FROM plan_estudios WHERE estatus = 'vigente' ORDER BY carrera, anio_vigencia DESC");
 
 $errores = [];
-$v = $_POST;   // para volver a llenar el formulario si hay errores
+$v = $_POST;   // para no borrarle lo que escribió si hay errores
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['registrar_alumno'])) {
     csrf_verificar();
-    $nombre  = trim($v['nombre'] ?? '');
-    $ap      = trim($v['apellido_paterno'] ?? '');
-    $am      = trim($v['apellido_materno'] ?? '');
-    $boleta  = trim($v['boleta'] ?? '');
+    $nombre  = limpiar($v['nombre'] ?? '');
+    $ap      = limpiar($v['apellido_paterno'] ?? '');
+    $am      = limpiar($v['apellido_materno'] ?? '');
+    $boleta  = limpiar($v['boleta'] ?? '');
     $id_plan = (int)($v['plan'] ?? 0);
     $correo  = mb_strtolower(trim($v['correo'] ?? ''));
     $pass    = $v['password'] ?? '';
 
     if ($nombre === '' || $ap === '')                  $errores[] = 'Escribe tu nombre y tu apellido paterno.';
+    elseif (!nombre_valido($nombre, 80) || !nombre_valido($ap, 60) || ($am !== '' && !nombre_valido($am, 60)))
+        $errores[] = 'El nombre y los apellidos solo llevan letras, espacios, apóstrofo o guion (nombre hasta 80 caracteres, apellidos hasta 60).';
     if (!preg_match('/^[A-Za-z0-9-]{4,40}$/', $boleta)) $errores[] = 'La boleta o matrícula solo lleva letras, números o guiones.';
-    if (!filter_var($correo, FILTER_VALIDATE_EMAIL))   $errores[] = 'El correo no es válido.';
-    if (strlen($pass) < 10 || !preg_match('/\d/', $pass) || !preg_match('/[^A-Za-z0-9]/', $pass))
-        $errores[] = 'La contraseña debe tener al menos 10 caracteres, un número y un símbolo.';
+    if (!filter_var($correo, FILTER_VALIDATE_EMAIL) || mb_strlen($correo) > 120) $errores[] = 'El correo no es válido (máximo 120 caracteres).';
+    if (strlen($pass) < 10 || strlen($pass) > 72 || !preg_match('/\d/', $pass) || !preg_match('/[^A-Za-z0-9]/', $pass))
+        $errores[] = 'La contraseña debe tener de 10 a 72 caracteres, un número y un símbolo.';
     if ($pass !== ($v['confirm_password'] ?? ''))      $errores[] = 'Las contraseñas no coinciden.';
     if (empty($v['privacidad']))                       $errores[] = 'Debes aceptar el aviso de privacidad.';
 
@@ -41,7 +41,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['registrar_alumno'])) 
     }
 
     if (!$errores) {
-        // Validación automática si el correo es del dominio institucional del centro.
+        // si el correo es de la escuela (ej. @alumno.ipn.mx) se valida solito
         $dominio    = substr(strrchr($correo, '@'), 1);
         $automatica = $plan['dominio_correo'] && strcasecmp($dominio, $plan['dominio_correo']) === 0;
 
@@ -92,7 +92,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['registrar_alumno'])) 
 <body>
 
     <div class="auth-layout">
-        <!-- PANEL IZQUIERDO -->
         <aside class="auth-sidebar">
             <div class="sidebar-top">
                 <a href="registro_alumno.php" class="brand">
@@ -139,13 +138,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['registrar_alumno'])) 
             </footer>
         </aside>
 
-        <!-- PANEL DERECHO -->
         <main class="auth-main">
             <section class="register-card">
                 <span class="eyebrow">CREAR CUENTA · PASO 1 DE 2</span>
                 <h2>¿Cómo usarás nexo.?</h2>
 
-                <!-- Selector de tipo de cuenta -->
                 <div class="role-grid">
                     <a href="registro_alumno.php" class="role-card active">
                         <span class="role-check checked">✓</span>
@@ -163,7 +160,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['registrar_alumno'])) 
                     </a>
                 </div>
 
-                <!-- Formulario -->
                 <?php foreach ($errores as $err): ?>
                     <div role="alert" style="background:#FBE3E1;color:#B23B2E;border-radius:10px;padding:10px 14px;margin:0 0 10px;font-size:14px"><?php echo e($err); ?></div>
                 <?php endforeach; ?>
@@ -173,22 +169,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['registrar_alumno'])) 
                     <div class="form-row">
                         <div class="form-group">
                             <label for="nombre">Nombre(s) *</label>
-                            <input type="text" id="nombre" name="nombre" placeholder="Valeria" value="<?php echo e($v['nombre'] ?? ''); ?>" required>
+                            <input type="text" id="nombre" name="nombre" maxlength="80" placeholder="Valeria" value="<?php echo e($v['nombre'] ?? ''); ?>" required>
                         </div>
                         <div class="form-group">
                             <label for="apellido_paterno">Apellido paterno *</label>
-                            <input type="text" id="apellido_paterno" name="apellido_paterno" placeholder="Mendoza" value="<?php echo e($v['apellido_paterno'] ?? ''); ?>" required>
+                            <input type="text" id="apellido_paterno" name="apellido_paterno" maxlength="60" placeholder="Mendoza" value="<?php echo e($v['apellido_paterno'] ?? ''); ?>" required>
                         </div>
                     </div>
 
                     <div class="form-row">
                         <div class="form-group">
                             <label for="apellido_materno">Apellido materno</label>
-                            <input type="text" id="apellido_materno" name="apellido_materno" placeholder="Ruiz" value="<?php echo e($v['apellido_materno'] ?? ''); ?>">
+                            <input type="text" id="apellido_materno" name="apellido_materno" maxlength="60" placeholder="Ruiz" value="<?php echo e($v['apellido_materno'] ?? ''); ?>">
                         </div>
                         <div class="form-group">
                             <label for="boleta">Boleta o matrícula *</label>
-                            <input type="text" id="boleta" name="boleta" placeholder="2021630412" value="<?php echo e($v['boleta'] ?? ''); ?>" required>
+                            <input type="text" id="boleta" name="boleta" maxlength="40" placeholder="2021630412" value="<?php echo e($v['boleta'] ?? ''); ?>" required>
                         </div>
                     </div>
 
@@ -221,25 +217,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['registrar_alumno'])) 
 
                     <div class="form-group">
                         <label for="correo">Correo electrónico *</label>
-                        <input type="email" id="correo" name="correo" placeholder="valeria.mendoza@alumno.ipn.mx" value="<?php echo e($v['correo'] ?? ''); ?>" required>
+                        <input type="email" id="correo" name="correo" maxlength="120" placeholder="valeria.mendoza@alumno.ipn.mx" value="<?php echo e($v['correo'] ?? ''); ?>" required>
                         <span class="helper-text" id="ayuda-correo">Si usas el correo institucional de tu centro, tu cuenta se validará automáticamente.</span>
                     </div>
 
                     <div class="form-row">
                         <div class="form-group">
                             <label for="password">Contraseña *</label>
-                            <input type="password" id="password" name="password" placeholder="••••••••••" required>
+                            <input type="password" id="password" maxlength="72" name="password" placeholder="••••••••••" required>
                         </div>
                         <div class="form-group">
                             <label for="confirm_password">Confirmar contraseña *</label>
-                            <input type="password" id="confirm_password" name="confirm_password" placeholder="••••••••••" required>
+                            <input type="password" id="confirm_password" maxlength="72" name="confirm_password" placeholder="••••••••••" required>
                         </div>
                     </div>
                     <span class="helper-text tight-top" id="ayuda-pass">Segura: 10 caracteres, número y símbolo</span>
 
                     <div class="checkbox-group">
                         <input type="checkbox" id="privacidad" name="privacidad" required>
-                        <label for="privacidad">Acepto el aviso de privacidad y que mi escuela valide mis datos.</label>
+                        <label for="privacidad">Acepto el <a href="aviso_privacidad.php" target="_blank">aviso de privacidad</a> y que mi escuela valide mis datos.</label>
                     </div>
 
                     <div class="form-actions">
@@ -252,7 +248,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['registrar_alumno'])) 
     </div>
 
 <script>
-// Selects dependientes y validación en el navegador (el servidor vuelve a validar todo).
+// selects que dependen uno del otro + validación en el navegador (el servidor igual revisa todo)
 const CENTROS = <?php echo json_encode($centros, JSON_UNESCAPED_UNICODE); ?>;
 const PLANES  = <?php echo json_encode($planes, JSON_UNESCAPED_UNICODE); ?>;
 const previo  = <?php echo json_encode(['inst' => $v['institucion'] ?? '', 'centro' => $v['centro'] ?? '', 'plan' => $v['plan'] ?? '']); ?>;

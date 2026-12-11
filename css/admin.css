@@ -165,6 +165,7 @@ body {
 /* --- Sidebar --- */
 .sidebar {
   width: 240px;
+  padding: 0;   /* nexo.css le pone padding y en Mi cuenta/Notificaciones se movía todo */
   background-color: var(--blanco);
   border-right: 1px solid var(--borde);
   display: flex;
@@ -183,6 +184,7 @@ body {
 
 .school-badge {
   width: 36px;
+  background-color: transparent;
   height: 36px;
   border: 1px solid var(--borde);
   border-radius: 4px;
@@ -1287,3 +1289,27 @@ body {
   display: block;
 }
 
+
+/* los campos de formulario no heredan la letra solos, así que se la forzamos */
+input, select, textarea, button { font-family: inherit; }
+
+/* textos largos sin espacios (nombres, correos, links) se parten en vez de romper la tabla */
+td, th, h1, h2, h3, strong, p { overflow-wrap: break-word; }
+
+/* ---- celular: que nada se salga de lado ---- */
+@media (max-width: 700px) {
+    html, body { overflow-x: hidden; }
+    .main-content { padding: 18px 14px; max-width: 100%; min-width: 0; }
+    .global-search, .topbar-search, .breadcrumb { display: none; }
+    .topbar, .topbar-right { gap: 10px; }
+    .user-pill > div:last-child { display: none; }   /* en celular solo se ve el círculo con iniciales */
+    .view-header, .header-actions, .card-title-row, .vacancy-header { flex-wrap: wrap; }
+    .kpi-grid, .grid-2-1, .grid-sidebar-left, .grid-master-detail, .form-grid-2, .two-col-grid { grid-template-columns: 1fr !important; }
+    /* varias vistas traen el grid escrito en style="", también se pasa a una columna */
+    .main-content [style*="grid-template-columns"] { grid-template-columns: 1fr !important; }
+    .main-content [style*="display: flex"], .main-content [style*="display:flex"] { flex-wrap: wrap; }
+    .main-content * { min-width: 0; }
+    /* las tablas se deslizan de lado dentro de su tarjeta en vez de empujar la página */
+    table { display: block; overflow-x: auto; max-width: 100%; }
+    .pill-tabs, .filter-tabs, .tabs-bar { flex-wrap: wrap; }
+}

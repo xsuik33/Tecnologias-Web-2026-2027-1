@@ -1,12 +1,10 @@
 <?php
-/* Vacantes guardadas (nuevo; el menú del alumno ya la enlazaba como "Guardadas").
-   Usa el layout y las clases de Andrés. */
 require_once __DIR__ . '/includes/app.php';
 requerir_rol('alumno_egresado');
 $al = alumno_actual();
 
 $guardadas = filas("SELECT v.*, em.nombre_comercial AS empresa, em.sector, g.fecha AS fecha_guardada,
-                           fn_porcentaje_match(v.id_vacante, :e) AS porcentaje,
+                           " . sql_match('v.id_vacante', ':e') . " AS porcentaje,
                            EXISTS (SELECT 1 FROM postulacion p WHERE p.id_vacante = v.id_vacante AND p.id_egresado = :e) AS postulado
                       FROM vacante_guardada g JOIN vacante v USING (id_vacante) JOIN empresa em USING (id_empresa)
                      WHERE g.id_egresado = :e ORDER BY g.fecha DESC", ['e' => $al['id_egresado']]);

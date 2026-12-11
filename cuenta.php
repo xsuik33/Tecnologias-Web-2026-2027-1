@@ -1,20 +1,21 @@
 <?php
-/* Mi cuenta (nuevo; los menús ya la enlazaban): datos de acceso y cambio de
-   contraseña para los 4 roles. El layout se elige según la sesión.
-   Los administradores también pueden completar su nombre y cargo (la
-   invitación de la vista 04 crea la cuenta con "Por completar"). */
 require_once __DIR__ . '/includes/app.php';
 $u = requerir_rol();
 $rol = $u['rol'];
 
 if (es_post() && ($_POST['accion'] ?? '') === 'datos_admin' && in_array($rol, ['admin_global', 'admin_centro'], true)) {
     csrf_verificar();
-    $n = trim($_POST['nombre'] ?? ''); $ap = trim($_POST['apellido_paterno'] ?? '');
+    $n = limpiar($_POST['nombre'] ?? ''); $ap = limpiar($_POST['apellido_paterno'] ?? ''); $am = limpiar($_POST['apellido_materno'] ?? '');
+    $tel = limpiar($_POST['telefono'] ?? ''); $cargo = limpiar($_POST['cargo'] ?? '');
     if ($n === '' || $ap === '') flash('error', 'Escribe tu nombre y apellido paterno.');
+    elseif (!nombre_valido($n, 80) || !nombre_valido($ap, 60) || ($am !== '' && !nombre_valido($am, 60)))
+        flash('error', 'El nombre y los apellidos solo llevan letras, espacios, apóstrofo o guion.');
+    elseif ($tel !== '' && (mb_strlen($tel) > 25 || !preg_match('/^[0-9 +()\-]{7,18}(\s*(ext\.?|x)\s*\d{1,6})?$/i', $tel)))
+        flash('error', 'El teléfono solo lleva números, espacios, +, guiones y una extensión opcional (ej. 55 5729 6000 ext. 52001).');
+    elseif (!texto_valido($cargo, 100, false)) flash('error', 'El cargo admite hasta 100 caracteres.');
     else {
         consulta('UPDATE administrador SET nombre = ?, apellido_paterno = ?, apellido_materno = ?, telefono_extension = ?, cargo_departamento = ? WHERE id_usuario = ?',
-            [mb_substr($n, 0, 80), mb_substr($ap, 0, 60), mb_substr(trim($_POST['apellido_materno'] ?? ''), 0, 60) ?: null,
-             mb_substr(trim($_POST['telefono'] ?? ''), 0, 25) ?: null, mb_substr(trim($_POST['cargo'] ?? ''), 0, 100) ?: null, $u['id_usuario']]);
+            [$n, $ap, $am ?: null, $tel ?: null, $cargo ?: null, $u['id_usuario']]);
         flash('ok', 'Tus datos se guardaron.');
     }
     redirigir('cuenta.php');
@@ -26,8 +27,8 @@ if (es_post()) {
     $nueva = $_POST['nueva'] ?? '';
     if (!password_verify($_POST['actual'] ?? '', $hash)) {
         flash('error', 'La contraseña actual no es correcta.');
-    } elseif (strlen($nueva) < 10 || !preg_match('/\d/', $nueva) || !preg_match('/[^A-Za-z0-9]/', $nueva)) {
-        flash('error', 'La contraseña nueva debe tener al menos 10 caracteres, un número y un símbolo.');
+    } elseif (strlen($nueva) < 10 || strlen($nueva) > 72 || !preg_match('/\d/', $nueva) || !preg_match('/[^A-Za-z0-9]/', $nueva)) {
+        flash('error', 'La contraseña nueva debe tener de 10 a 72 caracteres, un número y un símbolo.');
     } elseif ($nueva !== ($_POST['confirmar'] ?? '')) {
         flash('error', 'Las contraseñas no coinciden.');
     } else {
@@ -40,7 +41,6 @@ if (es_post()) {
 
 $cuenta = fila('SELECT correo, fecha_registro, ultimo_acceso FROM usuario WHERE id_usuario = ?', [$u['id_usuario']]);
 
-// Datos que se muestran según el rol
 $datos = [];
 if ($rol === 'alumno_egresado') {
     $al = alumno_actual();
@@ -89,8 +89,8 @@ if ($rol === 'alumno_egresado') {
             <?php echo csrf_campo(); ?>
             <div class="form-group"><label>Contraseña actual</label><input type="password" name="actual" class="form-control" required autocomplete="current-password"></div>
             <div class="form-grid-2">
-                <div class="form-group"><label>Contraseña nueva</label><input type="password" name="nueva" minlength="10" class="form-control" required autocomplete="new-password"></div>
-                <div class="form-group"><label>Confirmar</label><input type="password" name="confirmar" minlength="10" class="form-control" required autocomplete="new-password"></div>
+                <div class="form-group"><label>Contraseña nueva</label><input type="password" name="nueva" minlength="10" maxlength="72" class="form-control" required autocomplete="new-password"></div>
+                <div class="form-group"><label>Confirmar</label><input type="password" name="confirmar" minlength="10" maxlength="72" class="form-control" required autocomplete="new-password"></div>
             </div>
             <p class="help-text" style="margin-bottom:12px;">Al menos 10 caracteres, con un número y un símbolo.</p>
             <button class="btn btn-primary">Guardar contraseña</button>

@@ -1,12 +1,4 @@
 <?php
-/* ==========================================================================
-   includes/archivos.php — guardado de archivos subidos (constancias en PDF).
-   --------------------------------------------------------------------------
-   En Render el disco se borra en cada despliegue, así que los archivos se
-   guardan en Supabase Storage (bucket privado "constancias") cuando existen
-   las variables SUPABASE_URL y SUPABASE_SERVICE_KEY. Sin ellas (en tu
-   computadora) se guardan en la carpeta storage/, que no es pública.
-   ========================================================================== */
 
 const BUCKET = 'constancias';
 
@@ -15,7 +7,7 @@ function storage_activo(): bool
     return (bool)getenv('SUPABASE_URL') && (bool)getenv('SUPABASE_SERVICE_KEY');
 }
 
-/** Valida que el archivo subido sea un PDF de hasta 5 MB. Devuelve el error o null. */
+// revisa que sea un PDF de máximo 5 MB; regresa el error o null
 function validar_pdf(?array $archivo, int $max_mb = 5): ?string
 {
     if (!$archivo || ($archivo['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
@@ -34,7 +26,6 @@ function validar_pdf(?array $archivo, int $max_mb = 5): ?string
     return null;
 }
 
-/** Guarda el PDF y devuelve la ruta interna (no es una URL pública). */
 function guardar_pdf(array $archivo, string $prefijo): string
 {
     $nombre = $prefijo . '_' . bin2hex(random_bytes(8)) . '.pdf';
@@ -73,10 +64,12 @@ function guardar_pdf(array $archivo, string $prefijo): string
     return 'local:' . $nombre;
 }
 
-/** Envía el PDF al navegador (solo lo llama ver_constancia.php tras validar permisos). */
+// manda el PDF al navegador (antes hay que checar permisos)
 function enviar_pdf(string $ruta): void
 {
     [$origen, $nombre] = array_pad(explode(':', $ruta, 2), 2, '');
+    // los datos de prueba guardan solo "constancias/ejemplo.pdf" (sin "local:"), también vale
+    if ($nombre === '') { $nombre = $origen; $origen = 'local'; }
     $nombre = basename($nombre);
     $datos = null;
 
@@ -107,9 +100,7 @@ function enviar_pdf(string $ruta): void
     echo $datos;
 }
 
-/* ---------- Logotipos (imágenes públicas) ---------- */
 
-/** Valida y guarda un logotipo (PNG/JPG, 2 MB). Devuelve la URL pública o lanza excepción. */
 function guardar_logo(array $archivo, int $id_empresa): string
 {
     if ($archivo['error'] !== UPLOAD_ERR_OK) throw new RuntimeException('No se pudo subir el logotipo.');
@@ -120,7 +111,6 @@ function guardar_logo(array $archivo, int $id_empresa): string
     $nombre = 'empresa_' . $id_empresa . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
 
     if (storage_activo()) {
-        // Bucket público "logos": la imagen se puede mostrar directo en <img>.
         $base = rtrim(getenv('SUPABASE_URL'), '/');
         $ch = curl_init("$base/storage/v1/object/logos/$nombre");
         curl_setopt_array($ch, [

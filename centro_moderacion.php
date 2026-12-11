@@ -1,6 +1,4 @@
 <?php
-// Vista 09 · Moderación de vacantes (admin de centro: las dirigidas a su centro; admin global: todas).
-// Estructura visual de vistas1.zip; pausar, reactivar, dar de baja y atender reportes — Saúl.
 require_once __DIR__ . '/includes/app.php';
 $u = requerir_rol('admin_centro', 'admin_global');
 $ad = admin_actual();
@@ -11,7 +9,6 @@ $filtro_mod = $_GET['filtro'] ?? 'reportadas';
 if (!in_array($filtro_mod, ['todas', 'reportadas', 'pausadas', 'baja'], true)) $filtro_mod = 'reportadas';
 $id_baja = (int)($_GET['baja'] ?? 0);
 
-// Vacantes que este administrador puede moderar
 $MIAS = $global ? "v.estatus <> 'borrador'"
                 : "v.estatus <> 'borrador' AND EXISTS (SELECT 1 FROM vacante_centro vc WHERE vc.id_vacante = v.id_vacante AND vc.id_centro = $idC)";
 $MOTIVOS = ['cobro' => 'Solicita pagos a los candidatos', 'sueldo_distinto' => 'El sueldo real no coincide con el publicado',
@@ -51,7 +48,7 @@ if (es_post()) {
         $texto = $motivo . ($coment !== '' ? '. ' . $coment : '');
         consulta("UPDATE vacante SET estatus = 'baja', motivo_baja = ? WHERE id_vacante = ?", [mb_substr($texto, 0, 500), $id]);
         consulta("UPDATE reporte_vacante SET estatus = 'atendido', atendido_por = ? WHERE id_vacante = ? AND estatus = 'pendiente'", [$ad['id_admin'], $id]);
-        // Las postulaciones en curso se cierran y se avisa a cada alumno
+        // si se da de baja, se cierran las postulaciones y se le avisa a cada alumno
         foreach (filas("SELECT p.id_postulacion, a.id_usuario FROM postulacion p JOIN alumno_egresado a USING (id_egresado)
                          WHERE p.id_vacante = ? AND p.estatus IN ('postulado','cv_visto','entrevista')", [$id]) as $p) {
             consulta("UPDATE postulacion SET estatus = 'no_seleccionado', retroalimentacion = ? WHERE id_postulacion = ?", ['La vacante fue dada de baja. Motivo: ' . $motivo, $p['id_postulacion']]);
@@ -82,11 +79,11 @@ $donde = match ($filtro_mod) {
 $vacantes_moderacion = [];
 foreach (filas("SELECT v.id_vacante, v.titulo, v.estatus, v.modalidad, v.sueldo_min, v.sueldo_max, v.fecha_publicacion, v.motivo_baja,
                        em.nombre_comercial AS empresa, em.logo_url, $REP AS reportes,
-                       (SELECT string_agg(DISTINCT r.motivo, ',') FROM reporte_vacante r WHERE r.id_vacante = v.id_vacante AND r.estatus = 'pendiente') AS motivos,
+                       (SELECT GROUP_CONCAT(DISTINCT r.motivo SEPARATOR ',') FROM reporte_vacante r WHERE r.id_vacante = v.id_vacante AND r.estatus = 'pendiente') AS motivos,
                        (SELECT r.detalle FROM reporte_vacante r WHERE r.id_vacante = v.id_vacante AND r.estatus = 'pendiente' AND r.detalle IS NOT NULL ORDER BY r.fecha DESC LIMIT 1) AS detalle,
                        (SELECT count(*) FROM postulacion p WHERE p.id_vacante = v.id_vacante) AS postulantes
                   FROM vacante v JOIN empresa em USING (id_empresa)
-                 WHERE $MIAS AND $donde ORDER BY $REP DESC, v.fecha_publicacion DESC NULLS LAST") as $r) {
+                 WHERE $MIAS AND $donde ORDER BY $REP DESC, v.fecha_publicacion DESC") as $r) {
     $vacantes_moderacion[] = [
         'id_vacante' => $r['id_vacante'], 'titulo' => $r['titulo'], 'logo_ruta' => $r['logo_url'], 'empresa' => $r['empresa'],
         'meta_vacante' => etiqueta($r['modalidad']) . ' · ' . rango_sueldo($r['sueldo_min'], $r['sueldo_max']),
@@ -160,7 +157,8 @@ include 'css/layout_admin_inicio.php';
                       <div class="company-monogram sm">
                         <?php if ($logo_emp !== ''): ?>
                           <img src="<?= htmlspecialchars($logo_emp) ?>" alt="Logo" style="width: 100%; height: 100%; object-fit: cover; border-radius: 6px; display: block;">
-                        <?php endif; ?>
+                        <?php else: ?><?= e(siglas_empresa((string)($vm['empresa'] ?? ''))) ?>
+                          <?php endif; ?>
                       </div>
                       <span><?= htmlspecialchars($vm['empresa'] ?? '') ?></span>
                     </div>

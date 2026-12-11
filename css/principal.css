@@ -731,3 +731,13 @@ a {
 .brand { display: inline-flex; align-items: center; gap: 12px; text-decoration: none; }
 .brand-icon { width: 46px; height: 46px; flex: 0 0 46px; border-radius: 10px; background: #fff; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .brand-icon img { width: 100%; height: 100%; object-fit: contain; display: block; }
+html { scroll-behavior: smooth; }
+
+/* página de aviso de privacidad */
+.aviso { padding: 56px 0 72px; }
+.aviso-texto { max-width: 760px; }
+.aviso-texto h1 { font-size: 34px; margin: 8px 0 12px; color: var(--marino); }
+.aviso-texto h2 { font-size: 18px; margin: 28px 0 8px; color: var(--marino); }
+.aviso-texto p { line-height: 1.65; color: var(--texto-sec, #4a5568); margin-bottom: 10px; }
+.aviso-texto a { color: var(--turquesa); }
+.aviso-nota { font-size: 13px; }

@@ -1,6 +1,4 @@
 <?php
-// Vista 08 · Validación de cuentas (admin de centro: sus alumnos y empresas; admin global: todo).
-// Estructura visual de vistas1.zip; aprobación individual, masiva y rechazo con motivo — Saúl.
 require_once __DIR__ . '/includes/app.php';
 $u = requerir_rol('admin_centro', 'admin_global');
 $ad = admin_actual();
@@ -12,7 +10,6 @@ if (!in_array($tab, ['alumnos', 'empresas', 'historial'], true)) $tab = 'alumnos
 $q = trim($_GET['q'] ?? '');
 $sel = (int)($_GET['sel'] ?? 0);
 
-// Alumnos que este administrador puede validar
 $ALUMNOS = "alumno_egresado a JOIN usuario u ON u.id_usuario = a.id_usuario JOIN plan_estudios p ON p.id_plan = a.id_plan
             JOIN centro_educativo c ON c.id_centro = p.id_centro LEFT JOIN curriculum cv ON cv.id_egresado = a.id_egresado";
 $DE_MI_CENTRO = $global ? 'TRUE' : 'p.id_centro = ' . $idC;
@@ -61,7 +58,7 @@ if (es_post()) {
     redirigir("centro_validacion.php?tab=$tipo");
 }
 
-$filtroQ = $q !== '' ? " AND f_unaccent(lower(%s)) LIKE f_unaccent(lower(:q))" : '';
+$filtroQ = $q !== '' ? " AND lower(%s) LIKE lower(:q)" : '';
 $pq = $q !== '' ? ['q' => "%$q%"] : [];
 
 $contadores_tabs = [
@@ -100,7 +97,7 @@ if ($tab === 'alumnos') {
         SELECT 'Empresa', em.nombre_comercial, em.estatus_validacion, em.motivo_rechazo, em.fecha_validacion, ad.nombre || ' ' || ad.apellido_paterno
           FROM empresa em LEFT JOIN administrador ad ON ad.id_admin = em.validado_por
          WHERE em.estatus_validacion <> 'pendiente'" . ($global ? '' : ' AND em.validado_por = ' . (int)$ad['id_admin']) . "
-    ) h ORDER BY fecha DESC NULLS LAST LIMIT 50");
+    ) h ORDER BY fecha DESC LIMIT 50");
 }
 
 $ids_lista = array_column($solicitudes, 'id');
@@ -212,21 +209,21 @@ include 'css/layout_admin_inicio.php';
           </div>
 
           <div style="border-top: 1px solid var(--borde); padding-top: 12px; margin-bottom: 14px; font-size: 13px;">
-            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+            <div style="display: flex; justify-content: space-between; gap: 12px; margin-bottom: 8px;">
               <span style="color: var(--texto-sec);"><?= $tab === 'alumnos' ? 'Boleta' : 'RFC' ?></span>
               <strong><?= htmlspecialchars($seleccion_actual['boleta']) ?></strong>
             </div>
-            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+            <div style="display: flex; justify-content: space-between; gap: 12px; margin-bottom: 8px;">
               <span style="color: var(--texto-sec);"><?= $tab === 'alumnos' ? 'Plan' : 'Sector' ?></span>
               <strong><?= htmlspecialchars($seleccion_actual['plan']) ?></strong>
             </div>
-            <div style="display: flex; justify-content: space-between;">
+            <div style="display: flex; justify-content: space-between; gap: 12px;">
               <span style="color: var(--texto-sec);"><?= $tab === 'alumnos' ? 'Estatus' : 'Razón social' ?></span>
               <strong><?= htmlspecialchars($seleccion_actual['estatus_alumno']) ?></strong>
             </div>
             <?php if ($tab === 'empresas'): ?>
-              <div style="display:flex; justify-content:space-between; margin-top:8px;"><span style="color:var(--texto-sec);">Ubicación</span><strong><?= e($s['ciudad'] . ', ' . $s['estado']) ?></strong></div>
-              <div style="display:flex; justify-content:space-between; margin-top:8px;"><span style="color:var(--texto-sec);">Contacto RH</span><strong><?= e($s['contacto'] . ' · ' . $s['telefono_contacto']) ?></strong></div>
+              <div style="display:flex; justify-content:space-between; gap:12px; margin-top:8px;"><span style="color:var(--texto-sec);">Ubicación</span><strong><?= e($s['ciudad'] . ', ' . $s['estado']) ?></strong></div>
+              <div style="display:flex; justify-content:space-between; gap:12px; margin-top:8px;"><span style="color:var(--texto-sec);">Contacto RH</span><strong><?= e($s['contacto'] . ' · ' . $s['telefono_contacto']) ?></strong></div>
               <div style="display:flex; gap:8px; margin-top:12px;">
                 <a href="ver_constancia.php?id=<?= (int)$s['id'] ?>" target="_blank" class="btn btn-secondary btn-sm">Ver constancia fiscal</a>
                 <?php if ($s['sitio_web']): ?><a href="<?= e($s['sitio_web']) ?>" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Sitio web ↗</a><?php endif; ?>

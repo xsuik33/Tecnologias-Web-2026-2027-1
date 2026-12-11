@@ -1,9 +1,4 @@
 <?php
-/* ==========================================================================
-   includes/app.php — se incluye al inicio de todas las vistas.
-   Abre la sesión, conecta con la base y define las funciones comunes:
-   seguridad (CSRF, roles), mensajes, formato y datos del usuario actual.
-   ========================================================================== */
 
 require_once __DIR__ . '/../config/db.php';
 
@@ -13,13 +8,22 @@ if (session_status() === PHP_SESSION_NONE) {
     $https = ($_SERVER['HTTPS'] ?? '') === 'on' || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
     session_set_cookie_params([
         'httponly' => true,
-        'secure'   => $https,     // en Render la página va por HTTPS
+        'secure'   => $https,
         'samesite' => 'Lax',
     ]);
     session_start();
 }
 
-/* ---------- Utilidades generales ---------- */
+// si algo truena, se guarda el error y el usuario ve un mensaje en vez de la pantalla en blanco
+set_exception_handler(function (Throwable $ex): void {
+    error_log('nexo: ' . $ex);
+    if (!headers_sent()) http_response_code(500);
+    echo '<!DOCTYPE html><html lang="es"><meta charset="UTF-8"><title>nexo.</title>'
+       . '<body style="font-family:sans-serif;padding:40px;color:#1B2B48">'
+       . '<h1>Algo salió mal</h1><p>No pudimos guardar o mostrar esta información. Revisa los datos y vuelve a intentarlo.</p>'
+       . '<p><a href="javascript:history.back()">Regresar</a></p></body></html>';
+});
+
 
 function e(?string $texto): string
 {
@@ -37,11 +41,21 @@ function es_post(): bool
     return $_SERVER['REQUEST_METHOD'] === 'POST';
 }
 
-/** Ejecuta una consulta preparada y devuelve el PDOStatement. */
 function consulta(string $sql, array $params = []): PDOStatement
 {
+    // en MySQL los booleanos son 0/1, así que cambiamos 'true'/'false' (venían de PostgreSQL)
+    foreach ($params as &$p) {
+        if ($p === 'true' || $p === true) $p = 1;
+        elseif ($p === 'false' || $p === false) $p = 0;
+    }
+    unset($p);
+    // MySQL no tiene RETURNING, lo quitamos y valor() regresa el último id insertado
+    $sql = preg_replace('/\s+RETURNING\s+\w+\s*$/i', '', $sql, 1, $conRetorno);
     $st = db()->prepare($sql);
     $st->execute($params);
+    if ($conRetorno) {
+        $GLOBALS['__retorno_id'] = ultimo_id();
+    }
     return $st;
 }
 
@@ -58,11 +72,15 @@ function filas(string $sql, array $params = []): array
 
 function valor(string $sql, array $params = []): mixed
 {
-    $v = consulta($sql, $params)->fetchColumn();
+    $GLOBALS['__retorno_id'] = null;
+    $st = consulta($sql, $params);
+    if ($GLOBALS['__retorno_id'] !== null) {
+        return $GLOBALS['__retorno_id'];
+    }
+    $v = $st->fetchColumn();
     return $v === false ? null : $v;
 }
 
-/* ---------- CSRF: un token por sesión en todos los formularios POST ---------- */
 
 function csrf_token(): string
 {
@@ -85,14 +103,12 @@ function csrf_verificar(): void
     }
 }
 
-/* ---------- Mensajes de una sola vez (flash) ---------- */
 
 function flash(string $tipo, string $mensaje): void
 {
     $_SESSION['flash'][] = ['tipo' => $tipo, 'mensaje' => $mensaje];
 }
 
-/** Imprime y borra los mensajes pendientes. Tipos: ok, error, aviso. */
 function mostrar_flash(): void
 {
     $colores = [
@@ -109,7 +125,6 @@ function mostrar_flash(): void
     unset($_SESSION['flash']);
 }
 
-/* ---------- Sesión y roles ---------- */
 
 function inicio_por_rol(string $rol): string
 {
@@ -134,7 +149,6 @@ function usuario(): ?array
     return $u;
 }
 
-/** Corta la página si no hay sesión o el rol no corresponde. */
 function requerir_rol(string ...$roles): array
 {
     $u = usuario();
@@ -155,7 +169,7 @@ function iniciar_sesion_usuario(array $u, bool $recordar = false): void
     $_SESSION['id_usuario'] = (int)$u['id_usuario'];
     $_SESSION['rol']        = $u['rol'];
     if ($recordar) {
-        // Mantener la sesión 30 días en este equipo.
+        // "recordarme": la sesión dura 30 días
         $p = session_get_cookie_params();
         setcookie(session_name(), session_id(), [
             'expires' => time() + 60 * 60 * 24 * 30, 'path' => $p['path'] ?: '/',
@@ -165,7 +179,6 @@ function iniciar_sesion_usuario(array $u, bool $recordar = false): void
     consulta('UPDATE usuario SET ultimo_acceso = now() WHERE id_usuario = ?', [$u['id_usuario']]);
 }
 
-/* ---------- Datos del usuario actual según su rol ---------- */
 
 function alumno_actual(): ?array
 {
@@ -231,7 +244,6 @@ function notificaciones_sin_leer(): int
     return (int)valor('SELECT count(*) FROM notificacion WHERE id_usuario = ? AND NOT leida', [$_SESSION['id_usuario']]);
 }
 
-/* ---------- Registro de acciones ---------- */
 
 function notificar(int $id_usuario, string $tipo, string $mensaje, ?string $enlace = null): void
 {
@@ -245,7 +257,6 @@ function bitacora(string $accion, string $tabla, int $id_registro, ?string $deta
         [$_SESSION['id_usuario'], $accion, $tabla, $id_registro, $detalle]);
 }
 
-/* ---------- Formato ---------- */
 
 function iniciales(?string $nombre, ?string $apellido = ''): string
 {
@@ -323,12 +334,37 @@ const ETIQUETAS = [
     'discriminacion' => 'Discriminación', 'informacion_falsa' => 'Información falsa', 'otro' => 'Otro',
 ];
 
-/** Fecha AAAA-MM-DD real, desde el año $desde hasta hoy + $anios_futuro años. */
 function fecha_valida(?string $f, int $desde = 1970, int $anios_futuro = 0): bool
 {
-    $d = DateTime::createFromFormat('!Y-m-d', (string)$f);
+    if (!is_string($f) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $f)) return false;
+    $d = DateTime::createFromFormat('!Y-m-d', $f);
     if (!$d || $d->format('Y-m-d') !== $f) return false;
     return (int)$d->format('Y') >= $desde && $d <= new DateTime("+$anios_futuro years");
+}
+
+
+// quita espacios de las orillas y caracteres raros invisibles (los saltos de línea sí se quedan)
+function limpiar(mixed $s): string
+{
+    if (!is_string($s)) return '';   // si mandan un arreglo en vez de texto, lo tomamos como vacío
+    return trim(preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $s) ?? '');
+}
+
+// nombres: solo letras (con acentos y ñ), espacios, apóstrofo, punto y guion
+function nombre_valido(string $s, int $max): bool
+{
+    return $s !== '' && mb_strlen($s) <= $max && (bool)preg_match("/^\p{L}[\p{L}\p{M} .'-]*$/u", $s);
+}
+
+// texto normal: que no venga vacío si es obligatorio y que no se pase del largo de la columna
+function texto_valido(string $s, int $max, bool $obligatorio = true): bool
+{
+    return ($s !== '' || !$obligatorio) && mb_strlen($s) <= $max;
+}
+
+function numero_valido($s, float $min, float $max): bool
+{
+    return is_numeric($s) && (float)$s >= $min && (float)$s <= $max;
 }
 
 function etiqueta(?string $clave): string
@@ -336,7 +372,6 @@ function etiqueta(?string $clave): string
     return ETIQUETAS[$clave] ?? ucfirst((string)$clave);
 }
 
-/** Opciones <option> a partir de un arreglo valor => texto. */
 function opciones(array $lista, $seleccionado = null): string
 {
     $html = '';

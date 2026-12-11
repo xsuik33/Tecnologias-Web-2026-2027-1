@@ -1,11 +1,9 @@
 <?php
-// Vista E · Panel de la empresa — Saúl. Conectada a la base.
 require_once __DIR__ . '/includes/app.php';
 requerir_rol('empresa');
 $em = empresa_actual();
 $idEm = (int)$em['id_empresa'];
 
-// Acciones rápidas de cada fila: publicar, pausar, cerrar
 if (es_post()) {
     csrf_verificar();
     $idV = (int)($_POST['id_vacante'] ?? 0);
@@ -27,19 +25,18 @@ if (es_post()) {
     redirigir('empresa_panel.php#vacantes');
 }
 
-// Indicadores
-$k = fila("SELECT count(*) FILTER (WHERE estatus IN ('publicada','pausada')) AS publicadas,
-                  count(*) FILTER (WHERE estatus = 'publicada') AS activas,
-                  count(*) FILTER (WHERE estatus = 'pausada') AS pausadas
+$k = fila("SELECT COALESCE(SUM(CASE WHEN estatus IN ('publicada','pausada') THEN 1 ELSE 0 END), 0) AS publicadas,
+                  COALESCE(SUM(CASE WHEN estatus = 'publicada' THEN 1 ELSE 0 END), 0) AS activas,
+                  COALESCE(SUM(CASE WHEN estatus = 'pausada' THEN 1 ELSE 0 END), 0) AS pausadas
              FROM vacante WHERE id_empresa = ?", [$idEm]);
 $p = fila("SELECT count(*) AS total,
-                  count(*) FILTER (WHERE p.fecha_postulacion >= now() - interval '7 days') AS semana,
-                  count(*) FILTER (WHERE p.estatus = 'postulado') AS sin_revisar,
-                  min(p.fecha_postulacion) FILTER (WHERE p.estatus = 'postulado') AS antigua,
-                  count(*) FILTER (WHERE p.estatus = 'entrevista') AS entrevistas,
-                  count(*) FILTER (WHERE p.estatus IN ('cv_visto','entrevista','seleccionado','no_seleccionado')) AS vistos,
-                  count(*) FILTER (WHERE p.estatus IN ('entrevista','seleccionado')) AS en_entrevista,
-                  count(*) FILTER (WHERE p.estatus = 'seleccionado') AS seleccionados
+                  COALESCE(SUM(CASE WHEN p.fecha_postulacion >= now() - INTERVAL 7 DAY THEN 1 ELSE 0 END), 0) AS semana,
+                  COALESCE(SUM(CASE WHEN p.estatus = 'postulado' THEN 1 ELSE 0 END), 0) AS sin_revisar,
+                  MIN(CASE WHEN p.estatus = 'postulado' THEN p.fecha_postulacion END) AS antigua,
+                  COALESCE(SUM(CASE WHEN p.estatus = 'entrevista' THEN 1 ELSE 0 END), 0) AS entrevistas,
+                  COALESCE(SUM(CASE WHEN p.estatus IN ('cv_visto','entrevista','seleccionado','no_seleccionado') THEN 1 ELSE 0 END), 0) AS vistos,
+                  COALESCE(SUM(CASE WHEN p.estatus IN ('entrevista','seleccionado') THEN 1 ELSE 0 END), 0) AS en_entrevista,
+                  COALESCE(SUM(CASE WHEN p.estatus = 'seleccionado' THEN 1 ELSE 0 END), 0) AS seleccionados
              FROM postulacion p JOIN vacante v USING (id_vacante) WHERE v.id_empresa = ?", [$idEm]);
 $proxima = valor("SELECT min(en.fecha_hora) FROM entrevista en JOIN postulacion p USING (id_postulacion) JOIN vacante v USING (id_vacante)
                    WHERE v.id_empresa = ? AND en.estatus = 'agendada' AND en.fecha_hora >= now()", [$idEm]);
@@ -53,11 +50,11 @@ $kpis = [
 $vacantes = [];
 foreach (filas("SELECT v.id_vacante, v.titulo, v.fecha_publicacion, v.fecha_cierre, v.estatus,
                        (SELECT count(*) FROM vacante_centro vc WHERE vc.id_vacante = v.id_vacante) AS centros,
-                       count(p.*) AS postulantes, count(p.*) FILTER (WHERE p.estatus = 'postulado') AS nuevos,
+                       count(p.id_postulacion) AS postulantes, COALESCE(SUM(CASE WHEN p.estatus = 'postulado' THEN 1 ELSE 0 END), 0) AS nuevos,
                        max(p.porcentaje_match) AS compat
                   FROM vacante v LEFT JOIN postulacion p USING (id_vacante)
                  WHERE v.id_empresa = ?
-                 GROUP BY v.id_vacante ORDER BY (v.estatus = 'borrador') DESC, v.fecha_publicacion DESC NULLS FIRST", [$idEm]) as $v) {
+                 GROUP BY v.id_vacante, v.titulo, v.fecha_publicacion, v.fecha_cierre, v.estatus ORDER BY (v.estatus = 'borrador') DESC, v.fecha_publicacion IS NULL DESC, v.fecha_publicacion DESC", [$idEm]) as $v) {
     $vacantes[] = [
         'id' => $v['id_vacante'], 'titulo' => $v['titulo'],
         'fechas' => $v['fecha_publicacion'] ? 'publicada ' . fecha_corta($v['fecha_publicacion']) . ($v['fecha_cierre'] ? ' · cierra ' . fecha_corta($v['fecha_cierre']) : '') : 'sin publicar',
@@ -68,7 +65,7 @@ foreach (filas("SELECT v.id_vacante, v.titulo, v.fecha_publicacion, v.fecha_cier
 
 $embudo = ['Postulados' => (int)$p['total'], 'CV visto' => (int)$p['vistos'], 'Entrevista' => (int)$p['en_entrevista'], 'Seleccionados' => (int)$p['seleccionados']];
 
-$altos = fila("SELECT count(*) AS n, string_agg(DISTINCT v.titulo, ' y ') AS vacantes
+$altos = fila("SELECT count(*) AS n, GROUP_CONCAT(DISTINCT v.titulo SEPARATOR ' y ') AS vacantes
                  FROM postulacion p JOIN vacante v USING (id_vacante)
                 WHERE v.id_empresa = ? AND p.estatus = 'postulado' AND p.porcentaje_match >= 80", [$idEm]);
 
@@ -89,7 +86,6 @@ include 'css/layout_empresa_inicio.php';
         <p class="view-subtitle">Así avanza la conexión entre tu empresa y el talento de las escuelas.</p>
     </div>
     <div class="header-actions">
-        <!-- a la vista 16 para crear una vacante -->
         <a href="empresa_vacante.php?nueva=1" class="btn btn-primary">+ Publicar vacante</a>
     </div>
 </div>

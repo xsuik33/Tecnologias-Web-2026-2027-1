@@ -1,12 +1,10 @@
 <?php
-// Vista 19 · Notificaciones (común a todos los roles) — Saúl. Conectada a la base.
-// El layout se elige según el rol de la sesión (el parámetro ?rol ya no hace falta).
 require_once __DIR__ . '/includes/app.php';
 $u = requerir_rol();
 $rol = $u['rol'] === 'alumno_egresado' ? 'alumno' : ($u['rol'] === 'empresa' ? 'empresa' : 'admin');
 $filtro = $_GET['filtro'] ?? 'todas';
 
-// Abrir una notificación: se marca como leída y lleva a su enlace
+// al abrir una notificación se marca como leída y te lleva a su link
 if (isset($_GET['abrir'])) {
     $n = fila('SELECT enlace FROM notificacion WHERE id_notificacion = ? AND id_usuario = ?', [(int)$_GET['abrir'], $u['id_usuario']]);
     consulta('UPDATE notificacion SET leida = TRUE WHERE id_notificacion = ? AND id_usuario = ?', [(int)$_GET['abrir'], $u['id_usuario']]);
@@ -28,7 +26,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     redirigir('notificaciones.php?filtro=' . urlencode($filtro));
 }
 
-// tipo en la base: validacion | postulacion | entrevista | sistema
 $ICONOS = ['validacion' => ['✓', 'verde'], 'postulacion' => ['☺', ''], 'entrevista' => ['◷', ''], 'sistema' => ['★', 'ambar']];
 $TITULOS = ['validacion' => 'Cuenta', 'postulacion' => 'Postulación', 'entrevista' => 'Entrevista', 'sistema' => 'Aviso'];
 $notificaciones = [];

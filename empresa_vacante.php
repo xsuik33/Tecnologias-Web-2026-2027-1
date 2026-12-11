@@ -1,5 +1,4 @@
 <?php
-// Vista 16 · Gestión de vacante (crear o editar) — Saúl. Conectada a la base.
 require_once __DIR__ . '/includes/app.php';
 requerir_rol('empresa');
 $em = empresa_actual();
@@ -8,7 +7,6 @@ $idEm = (int)$em['id_empresa'];
 $id    = (int)($_GET['id'] ?? 0);
 $nueva = isset($_GET['nueva']) || !$id;
 
-// Catálogos para los selects (id => texto)
 $habilidades = array_column(filas('SELECT id_habilidad, nombre_habilidad FROM habilidad ORDER BY nombre_habilidad'), 'nombre_habilidad', 'id_habilidad');
 $idiomas     = array_column(filas('SELECT id_idioma, nombre FROM idioma ORDER BY nombre'), 'nombre', 'id_idioma');
 $centros     = array_column(filas("SELECT c.id_centro, c.siglas || ' · ' || i.siglas AS nombre FROM centro_educativo c
@@ -50,15 +48,14 @@ $errores = [];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verificar();
     $accion = $_POST['accion'] ?? 'guardar';
-    // Se vuelve a llenar $vacante con lo enviado para no perderlo si hay errores
     $vacante = array_merge($vacante, [
-        'titulo' => trim($_POST['titulo'] ?? ''), 'modalidad' => $_POST['modalidad'] ?? '', 'tipo_contrato' => $_POST['tipo_contrato'] ?? '',
-        'sueldo_min' => $_POST['sueldo_min'] ?? '', 'sueldo_max' => $_POST['sueldo_max'] ?? '', 'ubicacion' => trim($_POST['ubicacion'] ?? ''),
-        'horario' => trim($_POST['horario'] ?? ''), 'plazas' => (int)($_POST['plazas'] ?? 1), 'cierre' => $_POST['cierre'] ?? '',
-        'descripcion' => trim($_POST['descripcion'] ?? ''),
+        'titulo' => limpiar($_POST['titulo'] ?? ''), 'modalidad' => $_POST['modalidad'] ?? '', 'tipo_contrato' => $_POST['tipo_contrato'] ?? '',
+        'sueldo_min' => $_POST['sueldo_min'] ?? '', 'sueldo_max' => $_POST['sueldo_max'] ?? '', 'ubicacion' => limpiar($_POST['ubicacion'] ?? ''),
+        'horario' => limpiar($_POST['horario'] ?? ''), 'plazas' => (int)($_POST['plazas'] ?? 1), 'cierre' => $_POST['cierre'] ?? '',
+        'descripcion' => limpiar($_POST['descripcion'] ?? ''),
         'centros' => array_values(array_intersect(array_map('intval', $_POST['centros'] ?? []), array_keys($centros))),
         'perfiles' => array_map('intval', $_POST['perfiles'] ?? []),
-        'prestaciones' => array_values(array_unique(array_filter(array_map(fn($x) => mb_substr(trim($x), 0, 80), explode(',', $_POST['prestaciones'] ?? ''))))),
+        'prestaciones' => array_values(array_unique(array_filter(array_map(fn($x) => mb_substr(limpiar($x), 0, 80), explode(',', limpiar($_POST['prestaciones'] ?? '')))))),
         'req_hab' => [], 'req_idi' => [],
     ]);
     foreach ($_POST['hab_id'] ?? [] as $i => $h) {
@@ -73,14 +70,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    // Validación en el servidor (la misma que hace el navegador)
     if ($vacante['titulo'] === '') $errores[] = 'Escribe el título de la vacante.';
+    elseif (mb_strlen($vacante['titulo']) > 120) $errores[] = 'El título admite hasta 120 caracteres.';
+    if (mb_strlen($vacante['ubicacion']) > 120 || mb_strlen($vacante['horario']) > 80 || mb_strlen($vacante['descripcion']) > 5000)
+        $errores[] = 'Revisa los largos: ubicación hasta 120 caracteres, horario hasta 80 y descripción hasta 5000.';
+    if (count($vacante['prestaciones']) > 20) $errores[] = 'Pon como máximo 20 prestaciones.';
     if (!in_array($vacante['modalidad'], ['presencial', 'hibrido', 'remoto'], true)) $errores[] = 'Elige la modalidad.';
     if (!in_array($vacante['tipo_contrato'], ['practicas', 'medio_tiempo', 'tiempo_completo', 'proyecto'], true)) $errores[] = 'Elige el tipo de contratación.';
-    if ($vacante['sueldo_min'] === '' || $vacante['sueldo_max'] === '' || (float)$vacante['sueldo_min'] < 0) $errores[] = 'Escribe el rango de sueldo.';
+    if ($vacante['sueldo_min'] === '' || $vacante['sueldo_max'] === '') $errores[] = 'Escribe el rango de sueldo.';
+    elseif (!numero_valido($vacante['sueldo_min'], 0, 1000000) || !numero_valido($vacante['sueldo_max'], 0, 1000000))
+        $errores[] = 'El sueldo debe ser un número entre $0 y $1,000,000 mensuales.';
     elseif ((float)$vacante['sueldo_max'] < (float)$vacante['sueldo_min']) $errores[] = 'El sueldo máximo no puede ser menor que el mínimo.';
     if ($vacante['ubicacion'] === '' || $vacante['horario'] === '' || $vacante['descripcion'] === '') $errores[] = 'Llena ubicación, horario y descripción.';
-    if ($vacante['plazas'] < 1) $errores[] = 'Debe haber al menos una plaza.';
+    if ($vacante['plazas'] < 1 || $vacante['plazas'] > 100) $errores[] = 'El número de plazas va de 1 a 100.';
     if ($vacante['cierre'] !== '' && $vacante['cierre'] < date('Y-m-d') && in_array($accion, ['publicar'], true)) $errores[] = 'La fecha de cierre ya pasó.';
     if ($vacante['cierre'] !== '' && !fecha_valida($vacante['cierre'], 2000, 1)) $errores[] = 'La fecha de cierre debe ser una fecha real y como máximo dentro de un año.';
     if (empty($vacante['centros'])) $errores[] = 'Elige al menos un centro educativo.';
@@ -137,7 +139,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $excluyentes = count(array_filter($vacante['req_hab'], fn($r) => $r[3])) + count(array_filter($vacante['req_idi'], fn($r) => $r[2]));
 
-// Alcance estimado: alumnos validados de los centros (y perfiles) elegidos
+// cuántos alumnos podrían ver la vacante según los centros y perfiles elegidos
 $alcance = null;
 $alcance80 = null;
 if ($vacante['centros']) {
@@ -148,7 +150,7 @@ if ($vacante['centros']) {
     if (!$nueva) {
         $alcance80 = (int)valor("SELECT count(*) FROM alumno_egresado a JOIN plan_estudios p USING (id_plan) LEFT JOIN curriculum cv USING (id_egresado)
                                  WHERE a.estatus_validacion = 'aprobado' AND p.id_centro IN ($inC) $filtroPerfil
-                                   AND fn_porcentaje_match(?, a.id_egresado) >= 80", [$id]);
+                                   AND " . sql_match((int)$id, 'a.id_egresado') . " >= 80", []);
     }
 }
 
@@ -218,11 +220,11 @@ include 'css/layout_empresa_inicio.php';
                 </div>
                 <div class="form-group">
                     <label>Sueldo mínimo (MXN) <span class="req">*</span></label>
-                    <input type="number" name="sueldo_min" class="form-control" min="0" step="500" required value="<?php echo $vacante['sueldo_min']; ?>">
+                    <input type="number" name="sueldo_min" class="form-control" min="0" max="1000000" step="500" required value="<?php echo e((string)$vacante['sueldo_min']); ?>">
                 </div>
                 <div class="form-group">
                     <label>Sueldo máximo (MXN) <span class="req">*</span></label>
-                    <input type="number" name="sueldo_max" class="form-control" min="0" step="500" required value="<?php echo $vacante['sueldo_max']; ?>">
+                    <input type="number" name="sueldo_max" class="form-control" min="0" max="1000000" step="500" required value="<?php echo e((string)$vacante['sueldo_max']); ?>">
                 </div>
                 <div class="form-group">
                     <label>Ubicación <span class="req">*</span></label>
@@ -234,7 +236,7 @@ include 'css/layout_empresa_inicio.php';
                 </div>
                 <div class="form-group">
                     <label>Plazas <span class="req">*</span></label>
-                    <input type="number" name="plazas" class="form-control" min="1" required value="<?php echo (int)$vacante['plazas']; ?>">
+                    <input type="number" name="plazas" class="form-control" min="1" max="100" required value="<?php echo (int)$vacante['plazas']; ?>">
                 </div>
                 <div class="form-group">
                     <label>Cierre de convocatoria</label>
@@ -242,7 +244,7 @@ include 'css/layout_empresa_inicio.php';
                 </div>
                 <div class="form-group full">
                     <label>Descripción <span class="req">*</span></label>
-                    <textarea name="descripcion" class="form-control" required><?php echo htmlspecialchars($vacante['descripcion']); ?></textarea>
+                    <textarea name="descripcion" class="form-control" maxlength="5000" required><?php echo htmlspecialchars($vacante['descripcion']); ?></textarea>
                 </div>
             </div>
         </div>
@@ -363,7 +365,6 @@ include 'css/layout_empresa_inicio.php';
 </form>
 
 <script>
-// Filas dinámicas de requisitos
 document.querySelectorAll('[data-agregar]').forEach(function (b) {
     b.addEventListener('click', function () {
         var tpl = document.getElementById(b.dataset.agregar);
@@ -373,13 +374,11 @@ document.querySelectorAll('[data-agregar]').forEach(function (b) {
 document.addEventListener('click', function (e) {
     if (e.target.matches('[data-quitar]')) e.target.closest('tr').remove();
 });
-// Modalidad: resaltar la opción elegida
 document.querySelectorAll('input[name=modalidad]').forEach(function (r) {
     r.addEventListener('change', function () {
         document.querySelectorAll('input[name=modalidad]').forEach(function (o) { o.parentNode.classList.toggle('active', o.checked); });
     });
 });
-// Perfiles: solo se muestran los de los centros marcados
 function filtrarPerfiles() {
     var marcados = Array.from(document.querySelectorAll('input[name="centros[]"]:checked')).map(function (c) { return c.value; });
     document.querySelectorAll('label[data-centro]').forEach(function (l) {
@@ -390,7 +389,6 @@ function filtrarPerfiles() {
 }
 document.querySelectorAll('input[name="centros[]"]').forEach(function (c) { c.addEventListener('change', filtrarPerfiles); });
 filtrarPerfiles();
-// Validación antes de enviar
 document.getElementById('form-vacante').addEventListener('submit', function (e) {
     var min = Number(this.sueldo_min.value), max = Number(this.sueldo_max.value);
     if (max < min) { e.preventDefault(); alert('El sueldo máximo no puede ser menor que el mínimo.'); return; }

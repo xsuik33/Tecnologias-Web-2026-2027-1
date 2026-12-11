@@ -1,5 +1,4 @@
 <?php
-/* VISTA 14 · MIS POSTULACIONES — Andrés. Conectada a la base por Kukulkán Nexus. */
 require_once __DIR__ . '/includes/app.php';
 requerir_rol('alumno_egresado');
 $al = alumno_actual();
@@ -39,7 +38,6 @@ foreach ($todas as $p) {
     ];
 }
 
-// Detalle: la seleccionada o la primera de la lista
 $actual = null;
 foreach ($postulaciones as $p) {
     if ($p['id'] === $sel_id || ($sel_id === 0 && $actual === null)) $actual = $p;
@@ -68,7 +66,7 @@ if ($actual) {
             'fecha'      => fecha_hora($ent['fecha_hora']),
             'plataforma' => $ent['lugar_enlace'],
             'enlace'     => str_starts_with($ent['lugar_enlace'], 'http') ? $ent['lugar_enlace'] : null,
-            // Enlace para agregar a Google Calendar (1 hora de duración)
+            // link para meter la entrevista a Google Calendar (dura 1 hora)
             'calendario' => 'https://calendar.google.com/calendar/render?action=TEMPLATE'
                 . '&text=' . rawurlencode('Entrevista: ' . $actual['vacante'] . ' · ' . $actual['empresa'])
                 . '&dates=' . gmdate('Ymd\THis\Z', $inicio) . '/' . gmdate('Ymd\THis\Z', $inicio + 3600)
@@ -176,7 +174,6 @@ include 'css/layout_inicio.php';
                         <div class="help-text"><?php echo htmlspecialchars($actual['empresa'] . ' · postulada el ' . $actual['fecha']); ?></div>
                     </div>
                 </div>
-                <!-- a vista 13 a Ver detalle de la vacante -->
                 <a href="alumno_vacante_detalle.php?id=<?php echo (int)($actual['vacante_id'] ?? 0); ?>" class="btn btn-secondary btn-sm">Ver vacante</a>
             </div>
 

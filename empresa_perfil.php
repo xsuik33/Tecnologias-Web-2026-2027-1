@@ -1,5 +1,4 @@
 <?php
-// Vista 15 · Perfil corporativo — Saúl. Conectada a la base.
 require_once __DIR__ . '/includes/app.php';
 require_once __DIR__ . '/includes/archivos.php';
 requerir_rol('empresa');
@@ -10,20 +9,31 @@ $estados = catalogo_estados();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verificar();
-    $t = fn($k, $max) => mb_substr(trim($_POST[$k] ?? ''), 0, $max);
+    $t = fn($k, $max) => mb_substr(limpiar($_POST[$k] ?? ''), 0, $max);
     $err = [];
-    foreach (['nombre_comercial' => 'el nombre comercial', 'sector' => 'el sector', 'direccion' => 'la dirección', 'ciudad' => 'la ciudad',
-              'contacto' => 'el nombre del contacto', 'apellidos' => 'los apellidos del contacto'] as $k => $txt) {
-        if ($t($k, 200) === '') $err[] = "Escribe $txt.";
+    // campo => [nombre, máximo de caracteres, obligatorio]; el máximo es el mismo que en la base
+    $limites = ['nombre_comercial' => ['el nombre comercial', 120, true], 'sector' => ['el sector', 80, true],
+                'direccion' => ['la dirección', 200, true], 'ciudad' => ['la ciudad', 100, true],
+                'contacto' => ['el nombre del contacto', 80, true], 'apellidos' => ['los apellidos del contacto', 100, true],
+                'cargo' => ['el cargo', 80, false], 'descripcion' => ['la descripción', 1000, false],
+                'mision' => ['la misión', 400, false], 'vision' => ['la visión', 400, false], 'sitio_web' => ['el sitio web', 200, false]];
+    foreach ($limites as $k => [$txt, $max, $oblig]) {
+        $val = limpiar($_POST[$k] ?? '');
+        if ($oblig && $val === '') $err[] = "Escribe $txt.";
+        elseif (mb_strlen($val) > $max) $err[] = ucfirst($txt) . " admite hasta $max caracteres.";
+    }
+    foreach (['contacto' => 80, 'apellidos' => 100] as $k => $max) {
+        $val = limpiar($_POST[$k] ?? '');
+        if ($val !== '' && mb_strlen($val) <= $max && !nombre_valido($val, $max)) { $err[] = 'El nombre y los apellidos del contacto solo llevan letras.'; break; }
     }
     if (!isset($tamanios[$_POST['tamanio'] ?? ''])) $err[] = 'Elige el tamaño.';
     if (!isset($estados[(int)($_POST['id_estado'] ?? 0)])) $err[] = 'Elige el estado.';
-    $tel = preg_replace('/\D/', '', $_POST['telefono'] ?? '');
+    $tel = (preg_match('/^[0-9 ()+-]*$/', limpiar($_POST['telefono'] ?? '')) ? preg_replace('/\D/', '', limpiar($_POST['telefono'] ?? '')) : 'x');
     if (strlen($tel) !== 10) $err[] = 'El teléfono debe tener 10 dígitos.';
-    if (!filter_var($_POST['correo'] ?? '', FILTER_VALIDATE_EMAIL)) $err[] = 'El correo corporativo no es válido.';
+    if (!filter_var($_POST['correo'] ?? '', FILTER_VALIDATE_EMAIL) || mb_strlen($_POST['correo']) > 120) $err[] = 'El correo corporativo no es válido (máximo 120 caracteres).';
     $web = $t('sitio_web', 200);
-    if ($web !== '' && !preg_match('#^https?://#', $web)) $web = 'https://' . $web;
-    if ($web !== '' && !filter_var($web, FILTER_VALIDATE_URL)) $err[] = 'El sitio web no es válido.';
+    if ($web !== '' && !preg_match('#^https?://#i', $web)) $web = 'https://' . $web;
+    if ($web !== '' && (!filter_var($web, FILTER_VALIDATE_URL) || mb_strlen($web) > 200)) $err[] = 'El sitio web no es válido.';
 
     if (!$err) {
         consulta('UPDATE empresa SET nombre_comercial = ?, sector = ?, tamanio_empresa = ?, sitio_web = ?, descripcion = ?, mision = ?, vision = ?,
@@ -235,14 +245,12 @@ include 'css/layout_empresa_inicio.php';
 </form>
 
 <script>
-// Vista previa del logotipo antes de guardar
 document.getElementById('logo').addEventListener('change', function () {
     var a = this.files[0];
     if (!a) return;
     if (a.size > 2 * 1024 * 1024) { alert('El logotipo no debe pasar de 2 MB.'); this.value = ''; return; }
     document.getElementById('logo-previo').innerHTML = '<img src="' + URL.createObjectURL(a) + '" style="width:100%;height:100%;object-fit:contain;border-radius:inherit">';
 });
-// Contador de caracteres de misión y visión
 document.querySelectorAll('[data-contador]').forEach(function (t) {
     t.addEventListener('input', function () { document.getElementById(t.dataset.contador).textContent = t.value.length; });
 });

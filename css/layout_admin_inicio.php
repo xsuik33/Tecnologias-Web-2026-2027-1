@@ -1,9 +1,4 @@
 <?php
-/* Layout de los administradores (vistas 04–09). Sale del encabezado y la barra
-   lateral que venían repetidos en cada archivo de vistas1.zip; aquí se llena con
-   la sesión. El menú cambia según el rol: admin_global o admin_centro.
-   Variables que pone cada vista: $titulo_pagina, $breadcrumb_actual, $menu_activo,
-   y opcional $admin_css_app = true para cargar también los estilos de la app. */
 require_once __DIR__ . '/../includes/app.php';
 $_u = requerir_rol('admin_global', 'admin_centro');
 $ad = admin_actual();

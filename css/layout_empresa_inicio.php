@@ -1,7 +1,4 @@
 <?php
-// Layout de las vistas de la empresa (E, 15, 16 y 17). Cierra con css/layout_fin.php.
-// Antes de incluirlo define: $titulo_pagina, $breadcrumb_actual y $menu_activo
-// ('inicio' | 'perfil' | 'vacantes' | 'postulantes' | 'notificaciones' | 'cuenta').
 require_once __DIR__ . '/../includes/app.php';
 requerir_rol('empresa');
 
@@ -31,20 +28,17 @@ $empresa_header = [
 
 <header class="topbar">
     <div class="topbar-left">
-        <!-- a la vista E, panel de la empresa -->
-        <a href="empresa_panel.php" class="logo-nexo">nexo</a>
+        <a href="empresa_panel.php" class="logo-nexo"><img src="imagenes/logo.png" alt="" style="height:32px; width:32px; border-radius:6px; background:#fff; padding:2px;"> <span>nexo<span class="dot">.</span></span></a>
         <div class="breadcrumb">
             <?php echo $breadcrumb_actual ?? ''; ?>
         </div>
     </div>
 
     <div class="topbar-right">
-        <!-- a la vista 17, buscar entre los postulantes -->
         <form action="empresa_postulantes.php" method="get">
             <input type="text" name="q" class="global-search" placeholder="Buscar candidatos o vacantes" value="<?php echo e($_GET['q'] ?? ''); ?>">
         </form>
 
-        <!-- a la vista 19 de Notificaciones -->
         <a href="notificaciones.php" class="notif-btn" title="Notificaciones">
             🔔 <span class="notif-badge"><?php echo (int)$empresa_header['total_notifs']; ?></span>
         </a>
@@ -86,9 +80,7 @@ $empresa_header = [
 
         <div class="sidebar-bottom">
             <ul class="nav-menu">
-                <!-- a la vista 20 de Mi cuenta/Configuración -->
                 <li><a href="cuenta.php" class="<?php echo (($menu_activo ?? '') === 'cuenta') ? 'active' : ''; ?>">⚙ Mi cuenta</a></li>
-                <!-- a la vista 2 de Cerrar sesión/Login -->
                 <li><a href="logout.php">↪ Cerrar sesión</a></li>
             </ul>
         </div>

@@ -1,6 +1,4 @@
 <?php
-/* VISTA 12 · BOLSA DE VACANTES — Andrés. Conectada a la base por Kukulkán Nexus.
-   Modelo de búsqueda del alumno: solo vacantes publicadas dirigidas a su centro. */
 require_once __DIR__ . '/includes/app.php';
 requerir_rol('alumno_egresado');
 $al = alumno_actual();
@@ -63,7 +61,6 @@ if ($al['estatus_validacion'] === 'aprobado') {
 }
 $paginas = max(1, (int)ceil($total_filtrado / $POR_PAGINA));
 
-/** URL con los filtros actuales cambiando o quitando uno. */
 function url_filtros(array $cambios): string
 {
     $q = array_merge($_GET, $cambios);
@@ -211,7 +208,6 @@ include 'css/layout_inicio.php';
                     </div>
                     <div>
                         <div style="display:flex; align-items:center; gap:8px;">
-                            <!-- vista 13 de Detalle de vacante -->
                             <a href="alumno_vacante_detalle.php?id=<?php echo (int)$vac['id']; ?>" style="font-size:16px; font-weight:700; color:var(--texto);">
                                 <?php echo htmlspecialchars($vac['titulo']); ?>
                             </a>
@@ -237,7 +233,6 @@ include 'css/layout_inicio.php';
                 </div>
 
                 <div style="display:flex; align-items:center; gap:12px;">
-                    <!-- vista 13 de Detalle de vacante -->
                     <a href="alumno_vacante_detalle.php?id=<?php echo (int)$vac['id']; ?>" class="compat-box">
                         <div class="compat-num"><?php echo (int)$vac['compatibilidad']; ?>%</div>
                         <div class="compat-label">compatible</div>
@@ -245,7 +240,6 @@ include 'css/layout_inicio.php';
                             <div class="progress-fill" style="width:<?php echo (int)$vac['compatibilidad']; ?>%;"></div>
                         </div>
                     </a>
-                    <!-- vista 15 de Guardar vacante -->
                     <form method="post" action="alumno_guardar.php" style="margin:0">
                         <?php echo csrf_campo(); ?>
                         <input type="hidden" name="id_vacante" value="<?php echo (int)$vac['id']; ?>">

@@ -1,11 +1,10 @@
 <?php
-/* VISTA 13 · DETALLE DE VACANTE — Andrés. Conectada a la base por Kukulkán Nexus. */
 require_once __DIR__ . '/includes/app.php';
 requerir_rol('alumno_egresado');
 $al = alumno_actual();
 $id_vacante = isset($_GET['id']) ? (int)$_GET['id'] : 0;
 
-// Solo se ve si está publicada, dirigida al centro del alumno y el alumno está validado.
+// solo la ve si está publicada, es para su escuela y el alumno ya está validado
 $v = fila("SELECT v.*, em.id_usuario AS id_usuario_empresa, em.nombre_comercial, em.sector, em.tamanio_empresa,
                   em.descripcion AS empresa_desc, em.mision, em.vision, em.estatus_validacion AS empresa_estatus
              FROM vacante v JOIN empresa em USING (id_empresa)
@@ -28,8 +27,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion_postular']) &&
     $pdo = db();
     $pdo->beginTransaction();
     $idP = (int)valor('INSERT INTO postulacion (id_vacante, id_egresado, porcentaje_match)
-                       VALUES (?, ?, fn_porcentaje_match(?, ?)) RETURNING id_postulacion',
-        [$id_vacante, $al['id_egresado'], $id_vacante, $al['id_egresado']]);
+                       VALUES (?, ?, ' . sql_match((int)$id_vacante, (int)$al['id_egresado']) . ') RETURNING id_postulacion',
+        [$id_vacante, $al['id_egresado']]);
     consulta("INSERT INTO postulacion_historial (id_postulacion, estatus, cambiado_por, comentario)
               VALUES (?, 'postulado', ?, 'Postulación enviada')", [$idP, $al['id_usuario']]);
     notificar((int)$v['id_usuario_empresa'], 'postulacion',
@@ -44,8 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion_reportar'])) {
     csrf_verificar();
     $motivo = $_POST['motivo'] ?? '';
     if (isset(ETIQUETAS[$motivo]) && in_array($motivo, ['sueldo_distinto','cobro','discriminacion','informacion_falsa','otro'], true)) {
-        $nuevo = consulta('INSERT INTO reporte_vacante (id_vacante, id_egresado, motivo, detalle) VALUES (?, ?, ?, ?)
-                           ON CONFLICT (id_vacante, id_egresado) DO NOTHING',
+        $nuevo = consulta('INSERT IGNORE INTO reporte_vacante (id_vacante, id_egresado, motivo, detalle) VALUES (?, ?, ?, ?)',
             [$id_vacante, $al['id_egresado'], $motivo, mb_substr(trim($_POST['detalle'] ?? ''), 0, 500) ?: null])->rowCount();
         if ($nuevo) {
             foreach (filas('SELECT id_usuario FROM administrador WHERE id_centro = ?', [$al['id_centro']]) as $adm) {
@@ -58,7 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion_reportar'])) {
 }
 
 $requisitos = requisitos_frente_cv($id_vacante, $al['id_curriculum'] ? (int)$al['id_curriculum'] : null);
-// Subtotal por tipo con la misma fórmula del algoritmo (excluyente pesa 2).
+// misma cuenta que el % de match: los excluyentes valen doble
 $sub = ['habilidad' => [0, 0], 'idioma' => [0, 0]];
 foreach ($requisitos as $r) {
     $w = $r['es_excluyente'] ? 2 : 1;
@@ -66,7 +64,7 @@ foreach ($requisitos as $r) {
     $sub[$r['tipo']][1] += $w;
 }
 $pct = fn($t) => $sub[$t][1] ? round(100 * $sub[$t][0] / $sub[$t][1]) : 100;
-$compat = (int)valor('SELECT fn_porcentaje_match(?, ?)', [$id_vacante, $al['id_egresado']]);
+$compat = (int)valor('SELECT ' . sql_match((int)$id_vacante, (int)$al['id_egresado']));
 $faltan = array_filter($requisitos, fn($r) => $r['cumple'] !== 'si');
 $dias = dias_restantes($v['fecha_cierre']);
 $guardada = (bool)valor('SELECT 1 FROM vacante_guardada WHERE id_egresado = ? AND id_vacante = ?', [$al['id_egresado'], $id_vacante]);
@@ -119,14 +117,12 @@ include 'css/layout_inicio.php';
 ?>
 
 <div style="margin-bottom:14px;">
-    <!-- a vista 12 de Bolsa de vacantes -->
     <a href="alumno_vacantes.php" style="font-size:13px; font-weight:600; color:var(--texto-sec);">← Volver a resultados</a>
 </div>
 
 <?php if ($postulado): ?>
     <div class="callout callout-verde" data-estatus="<?php echo e($postulacion['estatus']); ?>" style="margin-bottom:16px; display:flex; justify-content:space-between; align-items:center;">
         <span>✓ Ya te postulaste a esta vacante · estatus: <strong><?php echo e(etiqueta($postulacion['estatus'])); ?></strong></span>
-        <!-- a vista 14 de Mis postulaciones -->
         <a href="alumno_postulaciones.php" class="btn btn-secondary btn-sm">Ver en Mis postulaciones →</a>
     </div>
 <?php endif; ?>
@@ -305,7 +301,6 @@ include 'css/layout_inicio.php';
             <a href="alumno_vacantes.php?empresa=<?php echo (int)$vac['id_empresa']; ?>" class="btn btn-secondary" style="width:100%;">Ver más vacantes de la empresa</a>
         </div>
 
-        <!-- Nuevo: reportar la vacante a la escuela (alimenta la vista 09 de moderación) -->
         <details class="card">
             <summary style="cursor:pointer; font-weight:600; font-size:14px;">⚑ Reportar esta vacante</summary>
             <form method="post" action="alumno_vacante_detalle.php?id=<?php echo (int)$vac['id']; ?>" style="margin-top:12px;">

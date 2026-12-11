@@ -58,9 +58,10 @@ a {
 }
 
 .logo-nexo {
-    font-family: 'IBM Plex Serif', serif;
-    font-size: 22px;
+    font-family: inherit;
+    font-size: 21px;
     font-weight: 700;
+    letter-spacing: -0.3px;
     color: var(--blanco);
     display: flex;
     align-items: center;
@@ -660,4 +661,27 @@ a {
     .sidebar {
         display: none;
     }
+}
+/* los campos de formulario no heredan la letra solos, así que se la forzamos */
+input, select, textarea, button { font-family: inherit; }
+
+/* textos largos sin espacios (nombres, correos, links) se parten en vez de romper la tabla */
+td, th, h1, h2, h3, strong, p { overflow-wrap: break-word; }
+
+/* ---- celular: que nada se salga de lado ---- */
+@media (max-width: 700px) {
+    html, body { overflow-x: hidden; }
+    .main-content { padding: 18px 14px; max-width: 100%; min-width: 0; }
+    .global-search, .topbar-search, .breadcrumb { display: none; }
+    .topbar, .topbar-right { gap: 10px; }
+    .user-pill > div:last-child { display: none; }   /* en celular solo se ve el círculo con iniciales */
+    .view-header, .header-actions, .card-title-row, .vacancy-header { flex-wrap: wrap; }
+    .kpi-grid, .grid-2-1, .grid-sidebar-left, .grid-master-detail, .form-grid-2, .two-col-grid { grid-template-columns: 1fr !important; }
+    /* varias vistas traen el grid escrito en style="", también se pasa a una columna */
+    .main-content [style*="grid-template-columns"] { grid-template-columns: 1fr !important; }
+    .main-content [style*="display: flex"], .main-content [style*="display:flex"] { flex-wrap: wrap; }
+    .main-content * { min-width: 0; }
+    /* las tablas se deslizan de lado dentro de su tarjeta en vez de empujar la página */
+    table { display: block; overflow-x: auto; max-width: 100%; }
+    .pill-tabs, .filter-tabs, .tabs-bar { flex-wrap: wrap; }
 }

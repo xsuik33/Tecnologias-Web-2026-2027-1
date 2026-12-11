@@ -1,13 +1,10 @@
 <?php
-/* VISTA 18 · RECUPERAR CONTRASEÑA — Daniel. Conectada a la base por Kukulkán Nexus.
-   Paso 1: el usuario escribe su correo y se genera un enlace que vence en 30 min.
-   Paso 2: con ?token=... elige la contraseña nueva. */
 require_once __DIR__ . '/includes/app.php';
 
 $token  = $_GET['token'] ?? $_POST['token'] ?? '';
 $paso   = $token !== '' ? 2 : 1;
 $errores = [];
-$enlaceDev = null;      // sin servidor de correo, el enlace se muestra en pantalla
+$enlaceDev = null;   // no tenemos servidor de correo, así que el link sale en pantalla
 $enviado = false;
 
 if ($paso === 1 && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['pedir_enlace'])) {
@@ -16,20 +13,20 @@ if ($paso === 1 && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['pedir_
     $u = fila("SELECT id_usuario FROM usuario WHERE lower(correo) = ? AND estatus_cuenta = 'activa'", [$correo]);
     if ($u) {
         $crudo = bin2hex(random_bytes(32));
-        // En la base solo se guarda el hash del token: si alguien lee la tabla, no puede usarlo.
-        consulta("UPDATE usuario SET token_recuperacion = ?, token_expira = now() + interval '30 minutes' WHERE id_usuario = ?",
+        // guardamos solo el hash del token, así aunque alguien vea la tabla no le sirve
+        consulta("UPDATE usuario SET token_recuperacion = ?, token_expira = now() + INTERVAL 30 MINUTE WHERE id_usuario = ?",
             [hash('sha256', $crudo), $u['id_usuario']]);
         $esquema = (($_SERVER['HTTPS'] ?? '') === 'on' || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https') ? 'https' : 'http';
         $enlaceDev = $esquema . '://' . $_SERVER['HTTP_HOST'] . dirname($_SERVER['SCRIPT_NAME']) . '/recuperar_password.php?token=' . $crudo;
         $enlaceDev = str_replace('//recuperar', '/recuperar', $enlaceDev);
     }
-    // Mismo mensaje exista o no el correo, para no revelar qué cuentas existen.
+    // mismo mensaje exista o no el correo, para no andar diciendo qué cuentas hay
     $enviado = true;
 }
 
 $cuenta = null;
 if ($paso === 2) {
-    $cuenta = fila("SELECT id_usuario, correo, ceil(extract(epoch FROM token_expira - now()) / 60) AS minutos
+    $cuenta = fila("SELECT id_usuario, correo, CEIL(TIMESTAMPDIFF(SECOND, NOW(), token_expira) / 60) AS minutos
                       FROM usuario WHERE token_recuperacion = ? AND token_expira > now()", [hash('sha256', $token)]);
     if (!$cuenta) {
         flash('error', 'El enlace no es válido o ya venció. Pide uno nuevo.');
@@ -42,8 +39,8 @@ $minutosRestantes   = (int)($cuenta['minutos'] ?? 30);
 if ($paso === 2 && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['guardar_password'])) {
     csrf_verificar();
     $nueva = $_POST['nueva_password'] ?? '';
-    if (strlen($nueva) < 10 || !preg_match('/\d/', $nueva) || !preg_match('/[^A-Za-z0-9]/', $nueva)) {
-        $errores[] = 'La contraseña debe tener al menos 10 caracteres, un número y un símbolo.';
+    if (strlen($nueva) < 10 || strlen($nueva) > 72 || !preg_match('/\d/', $nueva) || !preg_match('/[^A-Za-z0-9]/', $nueva)) {
+        $errores[] = 'La contraseña debe tener de 10 a 72 caracteres, un número y un símbolo.';
     }
     if ($nueva !== ($_POST['confirmar_password'] ?? '')) {
         $errores[] = 'Las contraseñas no coinciden.';
@@ -71,7 +68,6 @@ if ($paso === 2 && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['guarda
 <body>
 
     <div class="auth-layout">
-        <!-- PANEL IZQUIERDO -->
         <aside class="auth-sidebar">
             <div class="sidebar-top">
                 <a href="index.php" class="brand">
@@ -118,7 +114,6 @@ if ($paso === 2 && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['guarda
             </footer>
         </aside>
 
-        <!-- PANEL DERECHO -->
         <main class="auth-main">
             <section class="reset-card">
                 <a href="iniciar_sesion.php" class="back-link">&larr; Volver a iniciar sesión</a>
@@ -163,7 +158,7 @@ if ($paso === 2 && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['guarda
                     <input type="hidden" name="token" value="<?php echo e($token); ?>">
                     <div class="form-group">
                         <label for="nueva_password">Contraseña nueva</label>
-                        <input type="password" id="nueva_password" name="nueva_password" placeholder="••••••••••••" required>
+                        <input type="password" id="nueva_password" maxlength="72" name="nueva_password" placeholder="••••••••••••" required>
                     </div>
 
                     <ul class="password-rules">
@@ -174,7 +169,7 @@ if ($paso === 2 && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['guarda
 
                     <div class="form-group">
                         <label for="confirmar_password">Confirmar contraseña</label>
-                        <input type="password" id="confirmar_password" name="confirmar_password" placeholder="••••••••••••" required>
+                        <input type="password" id="confirmar_password" maxlength="72" name="confirmar_password" placeholder="••••••••••••" required>
                     </div>
 
                     <button type="submit" name="guardar_password" class="btn-submit">Guardar contraseña</button>
@@ -185,7 +180,6 @@ if ($paso === 2 && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['guarda
     </div>
 
 <script>
-// Reglas de la contraseña en vivo (vista 18).
 const nueva = document.getElementById('nueva_password');
 if (nueva) {
   const reglas = { largo: v => v.length >= 10, numero: v => /\d/.test(v), simbolo: v => /[^A-Za-z0-9]/.test(v) };
